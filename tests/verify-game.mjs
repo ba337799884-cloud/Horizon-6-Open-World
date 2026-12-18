@@ -44,6 +44,8 @@ for (const [label, marker] of required) assert.ok(source.includes(marker), `Miss
 assert.equal((source.match(/vertexShader:/g) || []).length, (source.match(/fragmentShader:/g) || []).length,
   'every ShaderMaterial declaration should have both shader stages');
 assert.ok(html.includes('id="damage-status"'), 'vehicle health HUD exists');
+assert.ok(!source.includes('yaw: b.ry'), 'city collision yaw must not reference an undefined variable');
+assert.ok(!source.includes('headLights') && !source.includes('tailLights'), 'car builder must not reference uninitialized light arrays');
 assert.equal((html.match(/<html\b/g) || []).length, 1, 'document has one html root');
 assert.equal((html.match(/<\/html>/g) || []).length, 1, 'document has one closing html tag');
 console.log(`Horizon verification passed: JavaScript parses, document structure is valid, and ${required.length} gameplay/world checks are present.`);
