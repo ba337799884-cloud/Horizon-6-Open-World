@@ -2828,8 +2828,10 @@
             }
             state.x += nx * penetration; state.z += nz * penetration;
             const vn = state.vx * nx + state.vz * nz;
-            collisionImpact = max(collisionImpact, abs(vn));
-            if (vn < 0) { state.vx -= vn * 1.32 * nx; state.vz -= vn * 1.32 * nz; }
+            if (vn < 0) {
+              collisionImpact = max(collisionImpact, -vn);
+              state.vx -= vn * 1.32 * nx; state.vz -= vn * 1.32 * nz;
+            }
             state.vx *= 0.88; state.vz *= 0.88;
           }
         }
@@ -2842,8 +2844,10 @@
             const nx = dx / d, nz = dz / d, penetration = 4.0 - d;
             state.x += nx * penetration * 0.72; state.z += nz * penetration * 0.72;
             const vn = state.vx * nx + state.vz * nz;
-            collisionImpact = max(collisionImpact, abs(vn));
-            if (vn < 0) { state.vx -= vn * 1.18 * nx; state.vz -= vn * 1.18 * nz; }
+            if (vn < 0) {
+              collisionImpact = max(collisionImpact, -vn);
+              state.vx -= vn * 1.18 * nx; state.vz -= vn * 1.18 * nz;
+            }
           }
         }
       }
