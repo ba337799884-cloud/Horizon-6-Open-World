@@ -38,6 +38,7 @@ Touch controls are enabled on devices with a coarse pointer.
 - Three procedural roadside settlements add smaller built-up areas outside downtown, with the downtown building count increased for a denser skyline.
 - Thirty traffic cars use all ten island road splines; open routes reverse direction at their endpoints instead of popping back to the start.
 - Rotated building footprints and traffic vehicles now resolve physical collisions instead of using only simple axis-aligned building checks.
+- The player car has added original supercar details: sloped glass panels, wheel-arch lips, hood vents, side skirts, mirrors, front intake, rear diffuser, twin exhausts, and a full-width tail-light strip.
 - Vehicle damage accumulates after impacts, damaged lights and body parts show visible changes, and very high-speed building impacts trigger an arcade-style fireball followed by automatic roadside recovery.
 - The chassis follows the four-wheel terrain contact plane more tightly on descents to reduce the old hovering effect.
 - Existing Low Game tree species, grass system, cars, and core driving controls remain the baseline.
