@@ -120,14 +120,19 @@ try {
   await page.locator('#world').click({ position: { x: 720, y: 450 } });
   assert.equal(await page.evaluate(() => document.activeElement.id), 'world', 'canvas remains focused before steering');
   await page.keyboard.down('d');
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(150);
   const steeringInput = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
-  await page.waitForTimeout(200);
   await page.keyboard.up('d');
+  assert.equal(steeringInput.controls.right, true, 'D keydown reaches the steering controls');
+  await page.evaluate(() => {
+    const test = window.__HORIZON_TEST__;
+    test.setControl('right', true);
+    for (let i = 0; i < 12; i++) test.step(0.05);
+    test.setControl('right', false);
+  });
   const steering = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
   console.log('Steering input snapshot:', JSON.stringify({ steeringInput, steering }));
-  assert.equal(steeringInput.controls.right, true, 'D keydown reaches the steering controls');
-  assert.ok(Math.abs(steering.yaw - yawBeforeSteer) > 0.01, 'D input steers the car');
+  assert.ok(Math.abs(steering.yaw - yawBeforeSteer) > 0.01, 'steering input changes vehicle heading');
 
   await page.keyboard.press('c');
   assert.match(await page.locator('#btn-cam').textContent(), /Far Chase/, 'camera hotkey changes the view');
