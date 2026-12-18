@@ -650,7 +650,7 @@
     const roadGridElev = new Float32Array(GRID_N * GRID_N).fill(0);
     const roadGridType = new Uint8Array(GRID_N * GRID_N); // 0=none, 1=asphalt, 2=dirt
     const roadGridYaw  = new Float32Array(GRID_N * GRID_N);
-    const TERRAIN_SEG_X = 220, TERRAIN_SEG_Z = 280;
+    const TERRAIN_SEG_X = 300, TERRAIN_SEG_Z = 380;
     let terrainHeights = null;
 
     function buildRoadData() {
@@ -785,12 +785,13 @@
     // =========================================================================
     const canvas = document.getElementById('world');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.04;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.4, 9500);
@@ -877,9 +878,61 @@
     // =========================================================================
     // 4. TERRAIN MESH (RAYCASTABLE FOR CLICK-ANYWHERE TELEPORT)
     // =========================================================================
+    function zForTerrainVertex(positionAttribute, index) {
+      return positionAttribute.getZ(index);
+    }
+
     let terrainMesh = null;
     const roadMeshes = [];
     const colliders = []; // { x, z, hw, hd } AABB for Grand City / Port / Stadium
+
+    // Procedural, tileable micro-surface maps add close-up soil, grass and rock detail
+    // without external downloads or changing the underlying driving surface.
+    function buildTerrainSurfaceMaps() {
+      const size = 512;
+      const albedoData = new Uint8Array(size * size * 4);
+      const roughData = new Uint8Array(size * size * 4);
+      const bumpData = new Uint8Array(size * size * 4);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const i = (y * size + x) * 4;
+          const broad = noise2(x * 0.035, y * 0.035);
+          const medium = noise2(x * 0.13 + 19.2, y * 0.13 - 7.4);
+          const fine = hash2(x + 913, y - 271);
+          const grain = (broad - 0.5) * 17 + (medium - 0.5) * 13 + (fine - 0.5) * 17;
+          const value = clamp(239 + grain, 198, 255);
+          albedoData[i] = value;
+          albedoData[i + 1] = clamp(value + (medium - 0.5) * 5, 190, 255);
+          albedoData[i + 2] = clamp(value - (broad - 0.5) * 5, 188, 255);
+          albedoData[i + 3] = 255;
+          const rough = clamp(218 + (broad - 0.5) * 30 + (fine - 0.5) * 18, 175, 255);
+          roughData[i] = roughData[i + 1] = roughData[i + 2] = rough;
+          roughData[i + 3] = 255;
+          const bump = clamp(128 + (broad - 0.5) * 28 + (medium - 0.5) * 22 + (fine - 0.5) * 20, 80, 176);
+          bumpData[i] = bumpData[i + 1] = bumpData[i + 2] = bump;
+          bumpData[i + 3] = 255;
+        }
+      }
+      const makeTexture = (data, colorSpace = THREE.NoColorSpace) => {
+        const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.magFilter = THREE.LinearFilter;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.generateMipmaps = true;
+        tex.anisotropy = min(8, renderer.capabilities.getMaxAnisotropy());
+        tex.colorSpace = colorSpace;
+        tex.repeat.set(52, 66);
+        tex.needsUpdate = true;
+        return tex;
+      };
+      return {
+        map: makeTexture(albedoData, THREE.SRGBColorSpace),
+        roughnessMap: makeTexture(roughData),
+        bumpMap: makeTexture(bumpData)
+      };
+    }
+
+    const terrainSurfaceMaps = buildTerrainSurfaceMaps();
 
     function buildTerrainMesh() {
       const segX = TERRAIN_SEG_X, segZ = TERRAIN_SEG_Z;
@@ -923,7 +976,32 @@
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       geo.computeVertexNormals();
 
-      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02 });
+      // Steep faces naturally expose more stone; gentler faces keep the summer meadow palette.
+      const normals = geo.attributes.normal;
+      for (let i = 0; i < pos.count; i++) {
+        const y = terrainHeights[i];
+        const steep = clamp((0.91 - normals.getY(i)) * 1.85, 0, 0.72);
+        if (steep > 0.015 && y > 28) {
+          const alpine = zForTerrainVertex(pos, i) < -620;
+          const rockR = alpine ? 0.43 : 0.34;
+          const rockG = alpine ? 0.45 : 0.37;
+          const rockB = alpine ? 0.47 : 0.29;
+          col[i * 3] = mix(col[i * 3], rockR, steep);
+          col[i * 3 + 1] = mix(col[i * 3 + 1], rockG, steep);
+          col[i * 3 + 2] = mix(col[i * 3 + 2], rockB, steep);
+        }
+      }
+      geo.attributes.color.needsUpdate = true;
+
+      const mat = new THREE.MeshStandardMaterial({
+        map: terrainSurfaceMaps.map,
+        roughnessMap: terrainSurfaceMaps.roughnessMap,
+        bumpMap: terrainSurfaceMaps.bumpMap,
+        bumpScale: 0.11,
+        vertexColors: true,
+        roughness: 0.96,
+        metalness: 0.0
+      });
       terrainMesh = new THREE.Mesh(geo, mat);
       terrainMesh.receiveShadow = true;
       terrainMesh.name = 'IslandTerrain';
@@ -1038,14 +1116,97 @@
         `
       });
 
-      const dirtMat = new THREE.ShaderMaterial({
-        uniforms: sharedU,
-        polygonOffset: true, polygonOffsetFactor: -1,
-        vertexShader: `varying vec3 vWorld; varying vec2 vUv; void main(){ vUv=uv; vec4 wp=modelMatrix*vec4(position,1.0); vWorld=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
-        fragmentShader: /*glsl*/`
-          uniform float uRain, uNight;
-          uniform vec3 uSunDir, uSunCol, uSkyHor;
-    // Real-scale world-space architectural facade shader for Grand City buildings
+      // Dirt rally sections use a physically based material so the original
+      // road network remains readable and the car keeps its existing surface logic.
+      const dirtMat = new THREE.MeshStandardMaterial({
+        color: 0x806342,
+        roughness: 0.98,
+        metalness: 0.0,
+        bumpMap: terrainSurfaceMaps.bumpMap,
+        bumpScale: 0.035
+      });
+
+      const barrierMat = new THREE.MeshStandardMaterial({ color: 0x8b969c, roughness: 0.42, metalness: 0.72 });
+      const postGeo = new THREE.BoxGeometry(0.2, 0.92, 0.24);
+      const beamGeo = new THREE.BoxGeometry(0.16, 0.16, 28.0);
+      const postMeshes = [];
+      const beamMeshes = [];
+
+      for (const road of builtRoads) {
+        const pts = road.samples;
+        const halfWidth = road.def.width * 0.5 + 1.6;
+        const positions = [];
+        const uvs = [];
+        const bridges = [];
+        const indices = [];
+        let distance = 0;
+
+        for (let i = 0; i < pts.length; i++) {
+          const pt = pts[i];
+          if (i > 0) distance += hypot(pt.x - pts[i - 1].x, pt.z - pts[i - 1].z);
+          const rx = pt.tz, rz = -pt.tx;
+          const y = pt.y + 0.16;
+          positions.push(pt.x - rx * halfWidth, y, pt.z - rz * halfWidth);
+          positions.push(pt.x + rx * halfWidth, y, pt.z + rz * halfWidth);
+          uvs.push(0, distance / 4, 1, distance / 4);
+          bridges.push(pt.isBridge ? 1 : 0, pt.isBridge ? 1 : 0);
+          if (i < pts.length - 1) {
+            const k = i * 2;
+            indices.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+          }
+
+          // Bridge-only steel barriers, placed on both shoulders.
+          if (pt.isBridge && i % 2 === 0) {
+            const yaw = atan2(pt.tx, pt.tz);
+            for (const side of [-1, 1]) {
+              const bx = pt.x + rx * side * (halfWidth + 0.42);
+              const bz = pt.z + rz * side * (halfWidth + 0.42);
+              const post = new THREE.Object3D();
+              post.position.set(bx, y + 0.48, bz);
+              post.rotation.y = yaw;
+              post.updateMatrix();
+              postMeshes.push(post.matrix.clone());
+              const beam = new THREE.Object3D();
+              beam.position.set(bx, y + 0.88, bz);
+              beam.rotation.y = yaw;
+              beam.updateMatrix();
+              beamMeshes.push(beam.matrix.clone());
+            }
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setAttribute('aBridge', new THREE.Float32BufferAttribute(bridges, 1));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, road.def.type === 'dirt' ? dirtMat : asphaltMat);
+        mesh.name = road.def.name;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = true;
+        roadMeshes.push(mesh);
+        scene.add(mesh);
+      }
+
+      if (postMeshes.length) {
+        const posts = new THREE.InstancedMesh(postGeo, barrierMat, postMeshes.length);
+        postMeshes.forEach((m, i) => posts.setMatrixAt(i, m));
+        posts.instanceMatrix.needsUpdate = true;
+        posts.receiveShadow = true;
+        posts.name = 'BridgeGuardrailPosts';
+        scene.add(posts);
+      }
+      if (beamMeshes.length) {
+        const beams = new THREE.InstancedMesh(beamGeo, barrierMat, beamMeshes.length);
+        beamMeshes.forEach((m, i) => beams.setMatrixAt(i, m));
+        beams.instanceMatrix.needsUpdate = true;
+        beams.receiveShadow = true;
+        beams.name = 'BridgeGuardrailBeams';
+        scene.add(beams);
+      }
+    }
+
     function createBuildingMaterial() {
       return new THREE.ShaderMaterial({
         uniforms: sharedU,
@@ -1721,6 +1882,91 @@
       spawnSpecies(pinePts, pineGeo, pineMat, [0xdbe8d6, 0xc8dec8, 0xe4ecd9, 0xbcd4c2]);
       spawnSpecies(oakPts,  oakGeo,  oakMat,  [0xe8f0c8, 0xd4e6b8, 0xf2e4a8, 0xc6deaa, 0xdfe8be]);
       spawnSpecies(cypPts,  cypGeo,  cypMat,  [0xd2e2c8, 0xc4d8bc, 0xdee6cc]);
+    }
+
+    // Additional terrain dressing: exposed alpine boulders and low meadow shrubs.
+    // These are instanced in batches, stay outside road shoulders, and never affect car physics.
+    function buildTerrainDetails() {
+      const rng = makeRng(190726);
+      const dummy = new THREE.Object3D();
+      const up = new THREE.Vector3(0, 1, 0);
+      const normal = new THREE.Vector3();
+      const align = new THREE.Quaternion();
+      const yaw = new THREE.Quaternion();
+
+      const rockGeo = new THREE.IcosahedronGeometry(1, 1);
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x858b8d, roughness: 0.98, metalness: 0.015, flatShading: true });
+      const rocks = new THREE.InstancedMesh(rockGeo, rockMat, 1050);
+      rocks.name = 'AlpineBoulderField';
+      rocks.castShadow = false;
+      rocks.receiveShadow = true;
+      const rockTints = [0x777e82, 0x92999b, 0x686f73, 0xa2a4a0, 0x817d76];
+      let rockCount = 0;
+      for (let tries = 0; tries < 15000 && rockCount < 1050; tries++) {
+        const x = (rng() - 0.5) * (WORLD_W - 180);
+        const z = -500 - rng() * 2050;
+        const y = getMeshTerrainHeight(x, z);
+        if (y < 78 || y > 270 || sampleRoadGrid(x, z).dist < 22) continue;
+        if (hypot(x, z - 1140) < 520) continue;
+        const hL = getMeshTerrainHeight(x - 2.5, z), hR = getMeshTerrainHeight(x + 2.5, z);
+        const hD = getMeshTerrainHeight(x, z - 2.5), hU = getMeshTerrainHeight(x, z + 2.5);
+        normal.set(hL - hR, 5, hD - hU).normalize();
+        if (normal.y < 0.58) continue;
+        if (rng() > 0.48 + (y - 78) / 420) continue;
+        align.setFromUnitVectors(up, normal);
+        yaw.setFromAxisAngle(up, rng() * TAU);
+        dummy.position.set(x, y - 0.32, z);
+        dummy.quaternion.copy(align).multiply(yaw);
+        const sx = 1.4 + rng() * 4.8;
+        dummy.scale.set(sx, sx * (0.42 + rng() * 0.52), sx * (0.72 + rng() * 0.8));
+        dummy.updateMatrix();
+        rocks.setMatrixAt(rockCount, dummy.matrix);
+        rocks.setColorAt(rockCount, new THREE.Color(rockTints[floor(rng() * rockTints.length)]));
+        rockCount++;
+      }
+      rocks.count = rockCount;
+      rocks.instanceMatrix.needsUpdate = true;
+      if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
+      rocks.computeBoundingSphere();
+      scene.add(rocks);
+
+      const shrubGeo = new THREE.IcosahedronGeometry(1, 1);
+      const shrubMat = new THREE.MeshStandardMaterial({ color: 0x547b3b, roughness: 1, flatShading: true });
+      const shrubs = new THREE.InstancedMesh(shrubGeo, shrubMat, 920);
+      shrubs.name = 'MeadowShrubPatches';
+      shrubs.castShadow = false;
+      shrubs.receiveShadow = true;
+      const shrubTints = [0x426d34, 0x557d3c, 0x6b8742, 0x365e31, 0x78914a];
+      let shrubCount = 0;
+      for (let tries = 0; tries < 13000 && shrubCount < 920; tries++) {
+        const x = (rng() - 0.5) * (WORLD_W - 180);
+        const z = (rng() - 0.5) * (WORLD_H - 180);
+        const y = getMeshTerrainHeight(x, z);
+        if (y < 4.2 || y > 132 || (z < -620 && y > 82)) continue;
+        if (sampleRoadGrid(x, z).dist < 18) continue;
+        if (hypot(x, z - 1140) < 440) continue;
+        if (abs(x - 820) < 105 && abs(z - 220) < 420) continue;
+        if (rng() > 0.24) continue;
+        const hL = getMeshTerrainHeight(x - 1.8, z), hR = getMeshTerrainHeight(x + 1.8, z);
+        const hD = getMeshTerrainHeight(x, z - 1.8), hU = getMeshTerrainHeight(x, z + 1.8);
+        normal.set(hL - hR, 3.6, hD - hU).normalize();
+        if (normal.y < 0.78) continue;
+        align.setFromUnitVectors(up, normal);
+        yaw.setFromAxisAngle(up, rng() * TAU);
+        dummy.position.set(x, y + 0.38, z);
+        dummy.quaternion.copy(align).multiply(yaw);
+        const scale = 0.65 + rng() * 1.15;
+        dummy.scale.set(scale * (0.9 + rng() * 0.5), scale * (0.45 + rng() * 0.4), scale * (0.8 + rng() * 0.55));
+        dummy.updateMatrix();
+        shrubs.setMatrixAt(shrubCount, dummy.matrix);
+        shrubs.setColorAt(shrubCount, new THREE.Color(shrubTints[floor(rng() * shrubTints.length)]));
+        shrubCount++;
+      }
+      shrubs.count = shrubCount;
+      shrubs.instanceMatrix.needsUpdate = true;
+      if (shrubs.instanceColor) shrubs.instanceColor.needsUpdate = true;
+      shrubs.computeBoundingSphere();
+      scene.add(shrubs);
     }
 
     // Ultra-Detailed Multi-LOD World-Pinned 3D Grass System (5-blade arched tufts + wildflowers)
@@ -2915,22 +3161,23 @@
       await yieldFrame();
       buildRoadData();
 
-      setLoad(40, 'Sculpting 4.4 km × 5.6 km Island Terrain & Alpine Peaks...');
+      setLoad(38, 'Sculpting High-Resolution Island Terrain & Alpine Peaks...');
       await yieldFrame();
       buildTerrainMesh();
 
-      setLoad(60, 'Laying GLSL Wet Asphalt, Guardrails & Streetlights...');
+      setLoad(58, 'Laying Wet Asphalt, Guardrails & Roadside Details...');
       await yieldFrame();
       buildRoadMeshes();
 
-      setLoad(76, 'Constructing Grand City, Container Port, Stadium & Airstrip...');
+      setLoad(74, 'Constructing Grand City, Container Port, Stadium & Airstrip...');
       await yieldFrame();
       buildLandmarks();
       initTraffic();
 
-      setLoad(90, 'Planting 5,200 Detailed Multi-Species Trees, 18,000 Grass Tufts & Fast Travel Map...');
+      setLoad(88, 'Planting Alpine Rock Fields, Meadow Shrubs & Detailed Forests...');
       await yieldFrame();
       buildForests();
+      buildTerrainDetails();
       buildGrassSystem();
       bakeMinimapBase();
       initMapUI();
@@ -2955,4 +3202,4 @@
     window.onload = boot;
   </script>
 </body>
-</html>
+</html></html>

@@ -1,0 +1,8 @@
+{
+  "name": "horizon-6-open-world",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Browser-based open-world driving game",
+  "scripts": { "test": "node tests/verify-game.mjs" },
+  "engines": { "node": ">=22" }
+}

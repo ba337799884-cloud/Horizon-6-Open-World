@@ -1,18 +1,16 @@
 # Horizon 6 — Open World
 
-A browser-based 3D driving game. The original Low Game is the main game and its driving model, cars, HUD, map, and controls are being preserved as the foundation.
+A browser-based 3D driving game built around the supplied Low Game. The Low Game remains the foundation: its island layout, cars, vehicle handling, wheel-ground sampling, controls, map, garage, weather, and HUD are preserved.
 
 ## Run locally
 
-Open `index.html` through a local web server (recommended because the game uses JavaScript modules and an import map).
-
-For example, with Python installed:
+The game uses JavaScript modules and an import map, so serve the folder over HTTP instead of opening `index.html` directly.
 
 ```bash
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000`.
+Open `http://localhost:8000`.
 
 ## Controls
 
@@ -21,7 +19,7 @@ Then open `http://localhost:8000`.
 - **A / Left, D / Right:** Steering
 - **Space:** Handbrake / drift
 - **Shift:** Boost
-- **M:** Open or close the 3D map
+- **M:** Open or close the map
 - **C:** Change camera
 - **T:** Toggle telemetry
 - **R:** Reset to the nearest road
@@ -30,10 +28,25 @@ Then open `http://localhost:8000`.
 
 Touch controls are enabled on devices with a coarse pointer.
 
-## Current baseline
+## World rendering upgrade
 
-This repository starts with the supplied standalone Low Game in `index.html`. Its existing car models, driving physics, world layout, map, and interface are the baseline. The planned environment/visual upgrade is a separate next stage; this initial commit does not claim that the High Game world has already been transferred.
+- Higher-resolution island terrain while retaining the same terrain-height sampling used by the vehicle and grass.
+- Procedural tiled albedo, roughness, and bump maps for closer terrain detail.
+- Slope-aware rock coloring on steep terrain.
+- New instanced alpine boulders and low meadow shrubs, kept clear of road shoulders and landmark pads.
+- Rebuilt road meshes for all ten existing road splines, including bridge guardrails.
+- Existing Low Game tree species, grass system, cars, and driving physics remain the baseline.
+
+The visual direction takes inspiration from modern open-world racing games. The new terrain-detail and road-repair code is original procedural work; no proprietary Forza assets are included, and no Strada source assets are bundled.
+
+## Verification
+
+Run the built-in source and structure checks with Node.js 22 or newer:
+
+```bash
+npm test
+```
 
 ## GitHub Pages
 
-To publish the game, open **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save. GitHub will provide the published URL after deployment.
+Open **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save. GitHub will provide the published URL after deployment.
