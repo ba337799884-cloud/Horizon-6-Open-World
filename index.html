@@ -2446,7 +2446,7 @@
       }
     }
 
-    function applyCrashDamage(impactSpeed) {
+    function applyCrashDamage(impactSpeed, hitBuilding = false) {
       if (impactSpeed < 3.8 || state.crashCooldown > 0 || state.wreckedTimer > 0) return;
       state.crashCooldown = 0.32;
       state.damage = clamp(state.damage + (impactSpeed - 2.5) * 0.014, 0, 1);
@@ -2460,7 +2460,7 @@
       playerCar.headMat.emissiveIntensity = d > 0.2 ? 0.08 : 1.6;
       playerCar.tailMat.emissiveIntensity = d > 0.48 ? 0.08 : 0.4;
       if (impactSpeed > 8) showToast('IMPACT • VEHICLE DAMAGE ' + round(d * 100) + '%');
-      if (impactSpeed > 24.5) {
+      if (hitBuilding && impactSpeed > 24.5) {
         state.wreckedTimer = 2.4;
         state.vx = 0; state.vz = 0; state.speed = 0;
         keys.gas = keys.brake = keys.left = keys.right = keys.hand = keys.boost = false;
@@ -2728,7 +2728,7 @@
         return;
       }
       state.crashCooldown = max(0, state.crashCooldown - dt);
-      let collisionImpact = 0;
+      let buildingImpact = 0, trafficImpact = 0;
       const subSteps = max(1, min(6, ceil(dt * 120)));
       const hdt = dt / subSteps;
 
@@ -2848,7 +2848,7 @@
             state.x += nx * penetration; state.z += nz * penetration;
             const vn = state.vx * nx + state.vz * nz;
             if (vn < 0) {
-              collisionImpact = max(collisionImpact, -vn);
+              buildingImpact = max(buildingImpact, -vn);
               state.vx -= vn * 1.32 * nx; state.vz -= vn * 1.32 * nz;
             }
             state.vx *= 0.88; state.vz *= 0.88;
@@ -2864,14 +2864,15 @@
             state.x += nx * penetration * 0.72; state.z += nz * penetration * 0.72;
             const vn = state.vx * nx + state.vz * nz;
             if (vn < 0) {
-              collisionImpact = max(collisionImpact, -vn);
+              trafficImpact = max(trafficImpact, -vn);
               state.vx -= vn * 1.18 * nx; state.vz -= vn * 1.18 * nz;
             }
           }
         }
       }
 
-      if (collisionImpact > 3.8) applyCrashDamage(collisionImpact);
+      const collisionImpact = max(buildingImpact, trafficImpact);
+      if (collisionImpact > 3.8) applyCrashDamage(collisionImpact, buildingImpact >= trafficImpact && buildingImpact > 0);
       if (state.wreckedTimer > 0) return;
       if (!Number.isFinite(state.x) || !Number.isFinite(state.z)) { resetToNearestRoad(); return; }
 
