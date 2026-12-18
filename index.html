@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>HORIZON 6 — Summer Season 3D</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:," />
   <script type="importmap">
     { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
   </script>
@@ -799,8 +798,11 @@
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     } catch (error) {
       const loadText = document.getElementById('load-text');
-      loadText.textContent = 'Graphics could not start. Enable WebGL or update your browser.';
+      loadText.textContent = 'Graphics could not start.';
       loadText.style.color = '#fca5a5';
+      const loadError = document.getElementById('load-error');
+      loadError.textContent = 'This browser or device could not create a WebGL graphics context. Try an updated browser with hardware acceleration enabled.';
+      loadError.classList.add('visible');
       console.error('Horizon graphics initialization failed:', error);
       throw error;
     }
