@@ -43,6 +43,6 @@ const required = [
 for (const [label, marker] of required) assert.ok(source.includes(marker), `Missing ${label}`);
 assert.equal((source.match(/vertexShader:/g) || []).length, (source.match(/fragmentShader:/g) || []).length,
   'every ShaderMaterial declaration should have both shader stages');
-assert.equal((html.match(/<html\\b/g) || []).length, 1, 'document has one html root');
-assert.equal((html.match(/<\\/html>/g) || []).length, 1, 'document has one closing html tag');
+assert.equal((html.match(/<html\b/g) || []).length, 1, 'document has one html root');
+assert.equal((html.match(/<\/html>/g) || []).length, 1, 'document has one closing html tag');
 console.log(`Horizon verification passed: JavaScript parses, document structure is valid, and ${required.length} gameplay/world checks are present.`);
