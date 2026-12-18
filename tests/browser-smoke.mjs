@@ -108,6 +108,7 @@ try {
   assert.ok(boot.state.renderCalls > 0, 'Three.js rendered the world');
 
   await page.locator('#world').click({ position: { x: 720, y: 450 } });
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'world', 'driving canvas receives keyboard focus');
   await page.keyboard.down('w');
   await page.waitForTimeout(1800);
   await page.keyboard.up('w');
