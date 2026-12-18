@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>HORIZON 6 — Summer Season 3D</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:," />
   <script type="importmap">
     { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
   </script>
@@ -45,7 +44,9 @@
     }
     .load-bar-wrap { width: min(360px, 80vw); height: 4px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
     #load-fill { width: 8%; height: 100%; background: linear-gradient(90deg, var(--gold), var(--pink)); transition: width 0.2s ease; }
-    #load-text { font-size: 12px; color: #94a3b8; letter-spacing: 0.06em; }
+    #load-text { font-size: 12px; color: #94a3b8; letter-spacing: 0.06em; text-align: center; max-width: min(520px, 86vw); line-height: 1.5; }
+    #load-error { display: none; max-width: min(520px, 86vw); padding: 12px 16px; border: 1px solid rgba(248,113,113,.5); border-radius: 10px; background: rgba(127,29,29,.22); color: #fecaca; font-size: 12px; line-height: 1.5; text-align: center; }
+    #load-error.visible { display: block; }
 
     /* Main Driving HUD */
     #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
@@ -329,7 +330,7 @@
   </style>
 </head>
 <body>
-  <canvas id="world"></canvas>
+  <canvas id="world" tabindex="0" aria-label="Horizon 6 driving world"></canvas>
 
   <!-- Loading Screen -->
   <div id="loader">
@@ -337,6 +338,7 @@
     <div class="logo-sub">Summer Season • 3D Island</div>
     <div class="load-bar-wrap"><div id="load-fill"></div></div>
     <div id="load-text">Generating 4.4 km × 5.6 km Island Terrain...</div>
+    <div id="load-error" role="alert" aria-live="assertive"></div>
   </div>
 
   <!-- Toast Banner -->
@@ -714,8 +716,9 @@
     }
 
     function sampleRoadGrid(x, z) {
-      const gx = clamp(round(((x + HALF_W) / WORLD_W) * (GRID_N - 1)), 0, GRID_N - 1);
-      const gz = clamp(round(((z + HALF_H) / WORLD_H) * (GRID_N - 1)), 0, GRID_N - 1);
+      // Match the GRID_N divisor used when the road lookup grid is rasterized.
+      const gx = clamp(round(((x + HALF_W) / WORLD_W) * GRID_N), 0, GRID_N - 1);
+      const gz = clamp(round(((z + HALF_H) / WORLD_H) * GRID_N), 0, GRID_N - 1);
       const idx = gz * GRID_N + gx;
       return { dist: roadGridDist[idx], elev: roadGridElev[idx], type: roadGridType[idx], yaw: roadGridYaw[idx] };
     }
@@ -791,7 +794,20 @@
     // 3. THREE.JS SCENE, LIGHTING, SKY & WATER
     // =========================================================================
     const canvas = document.getElementById('world');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch (error) {
+      const loadText = document.getElementById('load-text');
+      loadText.textContent = 'Graphics could not start.';
+      loadText.style.color = '#fca5a5';
+      const loadError = document.getElementById('load-error');
+      loadError.textContent = 'This browser or device could not create a WebGL graphics context. Try an updated browser with hardware acceleration enabled.';
+      loadError.classList.add('visible');
+      console.error('Horizon graphics initialization failed:', error);
+      throw error;
+    }
     renderer.setPixelRatio(min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
@@ -1353,8 +1369,9 @@
         if (y < 5) continue;
         const core = smooth(380, 60, rad);
         const h = 14 + rng() * (26 + core * 64);
-        bList.push({ x, y, z, w, h, d, ry: floor(rng() * 4) * (PI / 2) });
-        colliders.push({ x, z, hw: w * 0.5 + 1.2, hd: d * 0.5 + 1.2, yaw: b.ry });
+        const ry = floor(rng() * 4) * (PI / 2);
+        bList.push({ x, y, z, w, h, d, ry });
+        colliders.push({ x, z, hw: w * 0.5 + 1.2, hd: d * 0.5 + 1.2, yaw: ry });
         if (bList.length >= 420) break;
       }
       const bMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bMat, bList.length);
@@ -2351,13 +2368,57 @@
         const dash = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.24, 0.42), darkMat); dash.position.set(0, 0.94, -0.58);
         steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 20), darkMat);
         steerWheel.position.set(-0.34, 1.02, -0.34); steerWheel.rotation.x = -0.25;
+
+        // Player-car aero and glass details: original generic supercar styling, not a copied vehicle.
+        const carbonMat = new THREE.MeshStandardMaterial({ color: 0x111820, roughness: 0.34, metalness: 0.58 });
+        const glassDetailMat = new THREE.MeshPhysicalMaterial({ color: 0x29465b, roughness: 0.12, metalness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 });
+        const chromeMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.24, metalness: 0.9 });
+        const detail = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(x, y, z);
+          mesh.rotation.set(rx, ry, rz);
+          body.add(mesh);
+          return mesh;
+        };
+
+        // Sloped glass panels break up the dark cabin block.
+        detail(new THREE.PlaneGeometry(1.25, 0.30), glassDetailMat, 0, 1.17, 1.105, 0.38);
+        detail(new THREE.PlaneGeometry(1.32, 0.34), glassDetailMat, 0, 1.17, -0.805, -0.38, PI);
+        detail(new THREE.PlaneGeometry(1.02, 0.27), glassDetailMat, -0.792, 1.16, 0.12, 0, -PI / 2);
+        detail(new THREE.PlaneGeometry(1.02, 0.27), glassDetailMat, 0.792, 1.16, 0.12, 0, PI / 2);
+
+        // Front intake, splitter, rear diffuser and twin exhaust outlets.
+        detail(new THREE.BoxGeometry(0.88, 0.15, 0.045), carbonMat, 0, 0.53, -2.305);
+        for (let i = 0; i < 4; i++) detail(new THREE.BoxGeometry(0.76, 0.014, 0.018), chromeMat, 0, 0.485 + i * 0.032, -2.33);
+        detail(new THREE.BoxGeometry(2.08, 0.055, 0.34), carbonMat, 0, 0.305, -2.18);
+        detail(new THREE.BoxGeometry(1.78, 0.10, 0.30), carbonMat, 0, 0.315, 2.16);
+        const exhaustGeo = new THREE.CylinderGeometry(0.065, 0.075, 0.12, 12);
+        for (const sx of [-0.48, 0.48]) detail(exhaustGeo, chromeMat, sx, 0.40, 2.31, PI / 2);
+        detail(new THREE.BoxGeometry(1.52, 0.085, 0.045), tailMat, 0, 0.73, 2.305);
+
+        // Sculpted hood ridges, side skirts, door seams and mirrors.
+        for (const sx of [-0.53, 0.53]) {
+          detail(new THREE.BoxGeometry(0.035, 0.012, 0.82), carbonMat, sx, 0.982, -1.25);
+          detail(new THREE.BoxGeometry(0.10, 0.14, 2.52), carbonMat, sx * 1.78, 0.39, 0.02);
+          detail(new THREE.BoxGeometry(0.022, 0.34, 0.018), carbonMat, sx * 1.82, 0.63, 0.48);
+          detail(new THREE.BoxGeometry(0.22, 0.12, 0.20), paintMat, sx * 1.84, 1.04, -0.52);
+          detail(new THREE.BoxGeometry(0.12, 0.035, 0.08), glassDetailMat, sx * 1.94, 1.045, -0.52);
+          detail(new THREE.BoxGeometry(0.44, 0.105, 0.04), glassDetailMat, sx * 1.28, 0.70, -2.30);
+        }
+
+        // Rounded wheel-arch lips follow the existing four wheel positions.
+        const archGeo = new THREE.TorusGeometry(0.43, 0.055, 8, 20, PI);
+        archGeo.rotateY(PI / 2);
+        for (const sx of [-0.98, 0.98]) {
+          for (const wz of [-1.38, 1.36]) detail(archGeo, paintMat, sx, 0.39, wz);
+        }
+
         body.add(dash, steerWheel);
       }
 
       for (const sx of [-0.72, 0.72]) {
         const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.08), headMat); hl.position.set(sx, 0.68, -2.28);
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.08), tailMat); tl.position.set(sx, 0.72, 2.28);
-        headLights.push(hl); tailLights.push(tl);
         body.add(hl, tl);
       }
 
@@ -2376,8 +2437,6 @@
       }
 
       const spots = [];
-      const headLights = [];
-      const tailLights = [];
       if (isPlayer) {
         for (const sx of [-0.68, 0.68]) {
           const sp = new THREE.SpotLight(0xfff1d4, 0, 75, PI * 0.24, 0.55, 1.2);
@@ -2388,7 +2447,7 @@
         }
       }
       scene.add(root);
-      return { root, body, chassis, hood, frontBumper, rearBumper, wing, steerWheel, paintMat, headMat, tailMat, headLights, tailLights, wheels, spots };
+      return { root, body, chassis, hood, frontBumper, rearBumper, wing, steerWheel, paintMat, headMat, tailMat, wheels, spots };
     }
 
     const playerCar = buildCar(PAINTS[0], true);
@@ -3324,13 +3383,13 @@
       btn.addEventListener('pointerleave', () => keys[k] = false);
     });
 
-    window.addEventListener('keydown', (e) => {
-      const k = e.key.toLowerCase();
-      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-      if (k === 'w' || k === 'arrowup') keys.gas = true;
-      if (k === 's' || k === 'arrowdown') keys.brake = true;
-      if (k === 'a' || k === 'arrowleft') keys.left = true;
-      if (k === 'd' || k === 'arrowright') keys.right = true;
+    document.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase(), code = e.code;
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      if (k === 'w' || k === 'arrowup' || code === 'KeyW') keys.gas = true;
+      if (k === 's' || k === 'arrowdown' || code === 'KeyS') keys.brake = true;
+      if (k === 'a' || k === 'arrowleft' || code === 'KeyA') keys.left = true;
+      if (k === 'd' || k === 'arrowright' || code === 'KeyD') keys.right = true;
       if (k === ' ') keys.hand = true;
       if (k === 'shift') keys.boost = true;
       if (k === 'm') setMapMode(!state.mapMode);
@@ -3344,15 +3403,19 @@
       if (state.manual && k === 'e') state.gear = clamp(state.gear + 1, 1, 7);
       if (state.manual && k === 'q') state.gear = clamp(state.gear - 1, -1, 7);
     });
-    window.addEventListener('keyup', (e) => {
-      const k = e.key.toLowerCase();
-      if (k === 'w' || k === 'arrowup') keys.gas = false;
-      if (k === 's' || k === 'arrowdown') keys.brake = false;
-      if (k === 'a' || k === 'arrowleft') keys.left = false;
-      if (k === 'd' || k === 'arrowright') keys.right = false;
+    document.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase(), code = e.code;
+      if (k === 'w' || k === 'arrowup' || code === 'KeyW') keys.gas = false;
+      if (k === 's' || k === 'arrowdown' || code === 'KeyS') keys.brake = false;
+      if (k === 'a' || k === 'arrowleft' || code === 'KeyA') keys.left = false;
+      if (k === 'd' || k === 'arrowright' || code === 'KeyD') keys.right = false;
       if (k === ' ') keys.hand = false;
       if (k === 'shift') keys.boost = false;
     });
+
+    const clearDriveKeys = () => { for (const key of Object.keys(keys)) keys[key] = false; };
+    window.addEventListener('blur', clearDriveKeys);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearDriveKeys(); });
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -3377,6 +3440,27 @@
       updateCamera(dt);
       if (!state.mapMode) updateHUD();
       renderer.render(scene, camera);
+    }
+
+    if (new URLSearchParams(location.search).has('test')) {
+      window.__HORIZON_TEST__ = {
+        snapshot: () => ({
+          x: state.x, y: state.y, z: state.z, yaw: state.yaw, speed: state.speed,
+          damage: state.damage, wreckedTimer: state.wreckedTimer,
+          mapMode: state.mapMode, carVisible: playerCar.root.visible,
+          trafficCount: trafficCars.length, roadCount: builtRoads.length,
+          colliderCount: colliders.length, surface: state.surface,
+          controls: { ...keys }, started: state.started,
+          pageHasFocus: document.hasFocus(), activeElement: document.activeElement?.id || document.activeElement?.tagName,
+          nearestTrafficDistance: trafficCars.length ? Math.min(...trafficCars.map(tc => hypot(tc.car.root.position.x - state.x, tc.car.root.position.z - state.z))) : Infinity,
+          renderCalls: renderer.info.render.calls
+        }),
+        setControl: (name, pressed) => { if (name in keys) keys[name] = !!pressed; },
+        teleport: (x, z, yaw = 0) => teleportTo(x, z, yaw, 'TEST LOCATION'),
+        triggerBuildingCrash: () => applyCrashDamage(30, true),
+        step: (dt) => stepPhysics(dt),
+        toggleMap: () => setMapMode(!state.mapMode)
+      };
     }
 
     async function boot() {
@@ -3423,7 +3507,16 @@
       requestAnimationFrame(animate);
     }
 
-    window.onload = boot;
+    boot().catch((error) => {
+      console.error('Horizon world boot failed:', error);
+      const loader = document.getElementById('loader');
+      const loadText = document.getElementById('load-text');
+      const loadError = document.getElementById('load-error');
+      loader.classList.remove('done');
+      loadText.textContent = 'The world could not finish loading.';
+      loadError.textContent = (error && error.message ? error.message : String(error)) + ' Check the browser console for details.';
+      loadError.classList.add('visible');
+    });
   </script>
 </body>
 </html>
