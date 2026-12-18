@@ -51,16 +51,31 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const pageErrors = [];
   const consoleErrors = [];
+  const requestFailures = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('requestfailed', request => requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
   page.on('console', message => {
     if (message.type() === 'error') consoleErrors.push(message.text());
   });
   const address = server.address();
   await page.goto(`http://127.0.0.1:${address.port}/?test=1`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => {
-    const loader = document.getElementById('loader');
-    return loader?.classList.contains('done') || document.getElementById('load-error')?.classList.contains('visible');
-  }, null, { timeout: 90000 });
+  try {
+    await page.waitForFunction(() => {
+      const loader = document.getElementById('loader');
+      return loader?.classList.contains('done') || document.getElementById('load-error')?.classList.contains('visible');
+    }, null, { timeout: 90000 });
+  } catch (error) {
+    const diagnostics = await page.evaluate(() => ({
+      readyState: document.readyState,
+      loaderClass: document.getElementById('loader')?.className,
+      loadText: document.getElementById('load-text')?.textContent,
+      loadError: document.getElementById('load-error')?.textContent,
+      testApiAvailable: !!window.__HORIZON_TEST__,
+      scriptCount: document.querySelectorAll('script[type="module"]').length
+    }));
+    console.error('Browser boot diagnostics:', JSON.stringify({ diagnostics, pageErrors, consoleErrors, requestFailures }, null, 2));
+    throw error;
+  }
   const bootError = await page.locator('#load-error').textContent();
   assert.equal(await page.locator('#load-error').evaluate(el => el.classList.contains('visible')), false, `world boot failed: ${bootError}`);
   await page.waitForTimeout(1200);
