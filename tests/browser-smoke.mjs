@@ -57,8 +57,14 @@ try {
   });
   const address = server.address();
   await page.goto(`http://127.0.0.1:${address.port}/?test=1`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.getElementById('loader')?.classList.contains('done'), null, { timeout: 150000 });
+  await page.waitForFunction(() => {
+    const loader = document.getElementById('loader');
+    return loader?.classList.contains('done') || document.getElementById('load-error')?.classList.contains('visible');
+  }, null, { timeout: 90000 });
+  const bootError = await page.locator('#load-error').textContent();
+  assert.equal(await page.locator('#load-error').evaluate(el => el.classList.contains('visible')), false, `world boot failed: ${bootError}`);
   await page.waitForTimeout(1200);
+  await page.screenshot({ path: 'horizon-browser-smoke.png', fullPage: true });
 
   const boot = await page.evaluate(() => ({
     title: document.title,
@@ -117,7 +123,6 @@ try {
   assert.equal(recovered.carVisible, true, 'automatic recovery restores the car');
   assert.equal(recovered.damage, 0, 'automatic recovery repairs the car');
 
-  await page.screenshot({ path: 'horizon-browser-smoke.png', fullPage: true });
   assert.deepEqual(pageErrors, [], 'browser has no uncaught JavaScript errors');
   assert.deepEqual(consoleErrors, [], 'browser has no console errors');
   console.log('Browser smoke test passed: WebGL boot, 10 roads, 30+ traffic cars, city colliders, driving input, map, garage, weather, time of day, telemetry, vehicle damage and recovery.');
