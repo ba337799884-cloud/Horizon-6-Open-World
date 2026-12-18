@@ -108,11 +108,14 @@ try {
 
   await page.locator('#world').click({ position: { x: 720, y: 450 } });
   await page.keyboard.down('w');
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(250);
+  const inputReceived = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
+  await page.waitForTimeout(1550);
   await page.keyboard.up('w');
   const driving = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
-  console.log('Driving input snapshot:', JSON.stringify(driving));
-  assert.ok(driving.controls.gas === false, 'accelerator key is released after keyup');
+  console.log('Driving input snapshot:', JSON.stringify({ inputReceived, driving }));
+  assert.equal(inputReceived.controls.gas, true, 'W keydown reaches the driving controls');
+  assert.equal(driving.controls.gas, false, 'W keyup releases the accelerator');
   assert.ok(driving.speed > 0 || driving.x !== boot.state.x || driving.z !== boot.state.z, 'accelerator input moves the car');
 
   await page.keyboard.press('m');
