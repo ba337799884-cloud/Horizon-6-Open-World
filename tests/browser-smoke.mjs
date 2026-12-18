@@ -115,6 +115,7 @@ try {
   const driving = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
   console.log('Driving input snapshot:', JSON.stringify({ inputReceived, driving }));
   assert.equal(inputReceived.controls.gas, true, 'W keydown reaches the driving controls');
+  assert.equal(inputReceived.surface, 'ASPHALT', 'car at the road spawn is detected on asphalt');
   assert.equal(driving.controls.gas, false, 'W keyup releases the accelerator');
   assert.ok(driving.speed > 0 || driving.x !== boot.state.x || driving.z !== boot.state.z, 'accelerator input moves the car');
 
