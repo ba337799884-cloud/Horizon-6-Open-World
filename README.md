@@ -35,7 +35,8 @@ Touch controls are enabled on devices with a coarse pointer.
 - Slope-aware rock coloring on steep terrain.
 - New instanced alpine boulders and low meadow shrubs, kept clear of road shoulders and landmark pads.
 - Rebuilt road meshes for all ten existing road splines, including bridge guardrails.
-- Three procedural roadside settlements add smaller built-up areas outside downtown.
+- Three procedural roadside settlements add smaller built-up areas outside downtown, with the downtown building count increased for a denser skyline.
+- Thirty traffic cars use all ten island road splines; open routes reverse direction at their endpoints instead of popping back to the start.
 - Rotated building footprints and traffic vehicles now resolve physical collisions instead of using only simple axis-aligned building checks.
 - Vehicle damage accumulates after impacts, damaged lights and body parts show visible changes, and very high-speed building impacts trigger an arcade-style fireball followed by automatic roadside recovery.
 - The chassis follows the four-wheel terrain contact plane more tightly on descents to reduce the old hovering effect.
