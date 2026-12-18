@@ -118,11 +118,15 @@ try {
   assert.ok(driving.speed > 0 || driving.x !== boot.state.x || driving.z !== boot.state.z, 'accelerator input moves the car');
   const yawBeforeSteer = driving.yaw;
   await page.locator('#world').click({ position: { x: 720, y: 450 } });
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'world', 'canvas remains focused before steering');
   await page.keyboard.down('d');
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(250);
+  const steeringInput = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
+  await page.waitForTimeout(200);
   await page.keyboard.up('d');
   const steering = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
-  console.log('Steering input snapshot:', JSON.stringify(steering));
+  console.log('Steering input snapshot:', JSON.stringify({ steeringInput, steering }));
+  assert.equal(steeringInput.controls.right, true, 'D keydown reaches the steering controls');
   assert.ok(Math.abs(steering.yaw - yawBeforeSteer) > 0.01, 'D input steers the car');
 
   await page.keyboard.press('c');
