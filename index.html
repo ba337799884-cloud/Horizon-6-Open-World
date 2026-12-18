@@ -2372,7 +2372,6 @@
       for (const sx of [-0.72, 0.72]) {
         const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.08), headMat); hl.position.set(sx, 0.68, -2.28);
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.08), tailMat); tl.position.set(sx, 0.72, 2.28);
-        headLights.push(hl); tailLights.push(tl);
         body.add(hl, tl);
       }
 
@@ -2391,8 +2390,6 @@
       }
 
       const spots = [];
-      const headLights = [];
-      const tailLights = [];
       if (isPlayer) {
         for (const sx of [-0.68, 0.68]) {
           const sp = new THREE.SpotLight(0xfff1d4, 0, 75, PI * 0.24, 0.55, 1.2);
@@ -2403,7 +2400,7 @@
         }
       }
       scene.add(root);
-      return { root, body, chassis, hood, frontBumper, rearBumper, wing, steerWheel, paintMat, headMat, tailMat, headLights, tailLights, wheels, spots };
+      return { root, body, chassis, hood, frontBumper, rearBumper, wing, steerWheel, paintMat, headMat, tailMat, wheels, spots };
     }
 
     const playerCar = buildCar(PAINTS[0], true);
