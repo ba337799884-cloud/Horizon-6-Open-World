@@ -330,7 +330,7 @@
   </style>
 </head>
 <body>
-  <canvas id="world"></canvas>
+  <canvas id="world" tabindex="0" aria-label="Horizon 6 driving world"></canvas>
 
   <!-- Loading Screen -->
   <div id="loader">
@@ -794,6 +794,7 @@
     // 3. THREE.JS SCENE, LIGHTING, SKY & WATER
     // =========================================================================
     const canvas = document.getElementById('world');
+    canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -3411,6 +3412,10 @@
       if (k === ' ') keys.hand = false;
       if (k === 'shift') keys.boost = false;
     });
+
+    const clearDriveKeys = () => { for (const key of Object.keys(keys)) keys[key] = false; };
+    window.addEventListener('blur', clearDriveKeys);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearDriveKeys(); });
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
