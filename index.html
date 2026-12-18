@@ -3399,6 +3399,8 @@
           mapMode: state.mapMode, carVisible: playerCar.root.visible,
           trafficCount: trafficCars.length, roadCount: builtRoads.length,
           colliderCount: colliders.length, surface: state.surface,
+          controls: { ...keys }, started: state.started,
+          nearestTrafficDistance: trafficCars.length ? Math.min(...trafficCars.map(tc => hypot(tc.car.root.position.x - state.x, tc.car.root.position.z - state.z))) : Infinity,
           renderCalls: renderer.info.render.calls
         }),
         setControl: (name, pressed) => { if (name in keys) keys[name] = !!pressed; },
