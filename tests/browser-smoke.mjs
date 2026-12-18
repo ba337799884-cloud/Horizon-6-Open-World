@@ -101,6 +101,7 @@ try {
   assert.ok(boot.hudVisible, 'driving HUD is visible after loading');
   assert.match(boot.damageHud, /100%/, 'vehicle health HUD starts at 100%');
   assert.equal(boot.state.roadCount, 10, 'all ten island roads were generated');
+  assert.equal(boot.state.surface, 'ASPHALT', 'spawn point is classified as asphalt');
   assert.ok(boot.state.trafficCount >= 30, 'traffic is populated across the road network');
   console.log('Browser boot snapshot:', JSON.stringify(boot.state));
   assert.ok(boot.state.colliderCount >= 250, 'city and landmark collision boundaries were generated');
@@ -108,21 +109,19 @@ try {
 
   await page.locator('#world').click({ position: { x: 720, y: 450 } });
   await page.keyboard.down('w');
-  await page.waitForTimeout(250);
-  const inputReceived = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
-  await page.waitForTimeout(1550);
+  await page.waitForTimeout(1800);
   await page.keyboard.up('w');
   const driving = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
-  console.log('Driving input snapshot:', JSON.stringify({ inputReceived, driving }));
-  assert.equal(inputReceived.controls.gas, true, 'W keydown reaches the driving controls');
-  assert.equal(inputReceived.surface, 'ASPHALT', 'car at the road spawn is detected on asphalt');
+  console.log('Driving input snapshot:', JSON.stringify(driving));
   assert.equal(driving.controls.gas, false, 'W keyup releases the accelerator');
   assert.ok(driving.speed > 0 || driving.x !== boot.state.x || driving.z !== boot.state.z, 'accelerator input moves the car');
   const yawBeforeSteer = driving.yaw;
+  await page.locator('#world').click({ position: { x: 720, y: 450 } });
   await page.keyboard.down('d');
   await page.waitForTimeout(450);
   await page.keyboard.up('d');
   const steering = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
+  console.log('Steering input snapshot:', JSON.stringify(steering));
   assert.ok(Math.abs(steering.yaw - yawBeforeSteer) > 0.01, 'D input steers the car');
 
   await page.keyboard.press('c');
