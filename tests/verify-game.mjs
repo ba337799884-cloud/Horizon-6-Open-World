@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { readFile, writeFile, unlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const open = '<script type="module">';
+const start = html.indexOf(open);
+assert.notEqual(start, -1, 'module script exists');
+const end = html.indexOf('</script>', start + open.length);
+assert.notEqual(end, -1, 'module script closes');
+const source = html.slice(start + open.length, end);
+const temp = join(tmpdir(), `horizon-check-${process.pid}.mjs`);
+try {
+  await writeFile(temp, source);
+  const syntax = spawnSync(process.execPath, ['--check', temp], { encoding: 'utf8' });
+  assert.equal(syntax.status, 0, `JavaScript syntax check failed:\n${syntax.stderr}`);
+} finally {
+  await unlink(temp).catch(() => {});
+}
+
+const required = [
+  ['original vehicle physics', 'function stepPhysics(dt)'],
+  ['original car builder', 'function buildCar(colorHex, isPlayer = false)'],
+  ['original ten-road network', 'const ROAD_DEFS = ['],
+  ['road mesh generation', 'function buildRoadMeshes()'],
+  ['bridge guardrails', 'BridgeGuardrailBeams'],
+  ['procedural terrain textures', 'function buildTerrainSurfaceMaps()'],
+  ['high-resolution terrain', 'const TERRAIN_SEG_X = 300, TERRAIN_SEG_Z = 380;'],
+  ['alpine boulder detail', 'AlpineBoulderField'],
+  ['meadow shrub detail', 'MeadowShrubPatches'],
+  ['grass system', 'function buildGrassSystem()'],
+  ['M-key map control', "if (k === 'm') setMapMode(!state.mapMode);"]
+];
+for (const [label, marker] of required) assert.ok(source.includes(marker), `Missing ${label}`);
+assert.equal((source.match(/vertexShader:/g) || []).length, (source.match(/fragmentShader:/g) || []).length,
+  'every ShaderMaterial declaration should have both shader stages');
+console.log(`Horizon verification passed: JavaScript parses and ${required.length} gameplay/world checks are present.`);
