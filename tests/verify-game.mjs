@@ -40,15 +40,15 @@ const required = [
   ['visual crash effects', 'function updateCrashEffects(dt)'],
   ['additional roadside settlements', 'function buildRoadsideSettlements()'],
   ['graphics quality profiles', 'function applyGraphicsPreset(name)'],
-  ['ultra graphics option', 'data-quality="ultra"'],
-  ['balanced graphics option', 'data-quality="balanced"'],
-  ['performance graphics option', 'data-quality="performance"'],
   ['graphics keyboard shortcut', "if (k === 'g') document.getElementById('btn-graphics').click();"]
 ];
 for (const [label, marker] of required) assert.ok(source.includes(marker), `Missing ${label}`);
 assert.equal((source.match(/vertexShader:/g) || []).length, (source.match(/fragmentShader:/g) || []).length,
   'every ShaderMaterial declaration should have both shader stages');
 assert.ok(html.includes('id="damage-status"'), 'vehicle health HUD exists');
+for (const quality of ['ultra', 'balanced', 'performance']) {
+  assert.ok(html.includes('data-quality="' + quality + '"'), quality + ' graphics option exists');
+}
 assert.ok(!source.includes('yaw: b.ry'), 'city collision yaw must not reference an undefined variable');
 assert.ok(!source.includes('headLights') && !source.includes('tailLights'), 'car builder must not reference uninitialized light arrays');
 assert.equal((html.match(/<html\b/g) || []).length, 1, 'document has one html root');
