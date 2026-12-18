@@ -3451,6 +3451,7 @@
           trafficCount: trafficCars.length, roadCount: builtRoads.length,
           colliderCount: colliders.length, surface: state.surface,
           controls: { ...keys }, started: state.started,
+          pageHasFocus: document.hasFocus(), activeElement: document.activeElement?.id || document.activeElement?.tagName,
           nearestTrafficDistance: trafficCars.length ? Math.min(...trafficCars.map(tc => hypot(tc.car.root.position.x - state.x, tc.car.root.position.z - state.z))) : Infinity,
           renderCalls: renderer.info.render.calls
         }),
