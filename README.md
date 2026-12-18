@@ -46,11 +46,13 @@ The visual direction takes inspiration from modern open-world racing games. The 
 
 ## Verification
 
-Run the built-in source and structure checks with Node.js 22 or newer:
+Run the source and structure checks with Node.js 22 or newer:
 
 ```bash
 npm test
 ```
+
+The GitHub Actions workflow also launches the game in Chromium with software WebGL and checks world boot, rendered frames, all ten roads, traffic, driving input, the map, garage, weather, time-of-day controls, telemetry, vehicle damage, and automatic recovery. It saves a browser screenshot as a workflow artifact.
 
 ## GitHub Pages
 
