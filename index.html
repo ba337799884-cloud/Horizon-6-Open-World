@@ -2366,6 +2366,51 @@
         const dash = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.24, 0.42), darkMat); dash.position.set(0, 0.94, -0.58);
         steerWheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 20), darkMat);
         steerWheel.position.set(-0.34, 1.02, -0.34); steerWheel.rotation.x = -0.25;
+
+        // Player-car aero and glass details: original generic supercar styling, not a copied vehicle.
+        const carbonMat = new THREE.MeshStandardMaterial({ color: 0x111820, roughness: 0.34, metalness: 0.58 });
+        const glassDetailMat = new THREE.MeshPhysicalMaterial({ color: 0x29465b, roughness: 0.12, metalness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 });
+        const chromeMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.24, metalness: 0.9 });
+        const detail = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(x, y, z);
+          mesh.rotation.set(rx, ry, rz);
+          body.add(mesh);
+          return mesh;
+        };
+
+        // Sloped glass panels break up the dark cabin block.
+        detail(new THREE.PlaneGeometry(1.25, 0.30), glassDetailMat, 0, 1.17, 1.105, 0.38);
+        detail(new THREE.PlaneGeometry(1.32, 0.34), glassDetailMat, 0, 1.17, -0.805, -0.38, PI);
+        detail(new THREE.PlaneGeometry(1.02, 0.27), glassDetailMat, -0.792, 1.16, 0.12, 0, -PI / 2);
+        detail(new THREE.PlaneGeometry(1.02, 0.27), glassDetailMat, 0.792, 1.16, 0.12, 0, PI / 2);
+
+        // Front intake, splitter, rear diffuser and twin exhaust outlets.
+        detail(new THREE.BoxGeometry(0.88, 0.15, 0.045), carbonMat, 0, 0.53, -2.305);
+        for (let i = 0; i < 4; i++) detail(new THREE.BoxGeometry(0.76, 0.014, 0.018), chromeMat, 0, 0.485 + i * 0.032, -2.33);
+        detail(new THREE.BoxGeometry(2.08, 0.055, 0.34), carbonMat, 0, 0.305, -2.18);
+        detail(new THREE.BoxGeometry(1.78, 0.10, 0.30), carbonMat, 0, 0.315, 2.16);
+        const exhaustGeo = new THREE.CylinderGeometry(0.065, 0.075, 0.12, 12);
+        for (const sx of [-0.48, 0.48]) detail(exhaustGeo, chromeMat, sx, 0.40, 2.31, PI / 2);
+        detail(new THREE.BoxGeometry(1.52, 0.085, 0.045), tailMat, 0, 0.73, 2.305);
+
+        // Sculpted hood ridges, side skirts, door seams and mirrors.
+        for (const sx of [-0.53, 0.53]) {
+          detail(new THREE.BoxGeometry(0.035, 0.012, 0.82), carbonMat, sx, 0.982, -1.25);
+          detail(new THREE.BoxGeometry(0.10, 0.14, 2.52), carbonMat, sx * 1.78, 0.39, 0.02);
+          detail(new THREE.BoxGeometry(0.022, 0.34, 0.018), carbonMat, sx * 1.82, 0.63, 0.48);
+          detail(new THREE.BoxGeometry(0.22, 0.12, 0.20), paintMat, sx * 1.84, 1.04, -0.52);
+          detail(new THREE.BoxGeometry(0.12, 0.035, 0.08), glassDetailMat, sx * 1.94, 1.045, -0.52);
+          detail(new THREE.BoxGeometry(0.44, 0.105, 0.04), glassDetailMat, sx * 1.28, 0.70, -2.30);
+        }
+
+        // Rounded wheel-arch lips follow the existing four wheel positions.
+        const archGeo = new THREE.TorusGeometry(0.43, 0.055, 8, 20, PI);
+        archGeo.rotateY(PI / 2);
+        for (const sx of [-0.98, 0.98]) {
+          for (const wz of [-1.38, 1.36]) detail(archGeo, paintMat, sx, 0.39, wz);
+        }
+
         body.add(dash, steerWheel);
       }
 
