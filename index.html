@@ -2872,7 +2872,7 @@
       }
 
       const collisionImpact = max(buildingImpact, trafficImpact);
-      if (collisionImpact > 3.8) applyCrashDamage(collisionImpact, buildingImpact >= trafficImpact && buildingImpact > 0);
+      if (collisionImpact > 3.8) applyCrashDamage(collisionImpact, buildingImpact > 24.5);
       if (state.wreckedTimer > 0) return;
       if (!Number.isFinite(state.x) || !Number.isFinite(state.z)) { resetToNearestRoad(); return; }
 
