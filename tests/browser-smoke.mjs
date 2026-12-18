@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
+import { chromium } from 'playwright';
+
+const root = resolve(new URL('..', import.meta.url).pathname);
+const mime = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8'
+};
+
+const server = createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+    const file = resolve(root, '.' + pathname);
+    if (file !== root && !file.startsWith(root + sep)) {
+      res.writeHead(403).end('Forbidden');
+      return;
+    }
+    const info = await stat(file);
+    const target = info.isDirectory() ? resolve(file, 'index.html') : file;
+    const body = await readFile(target);
+    res.writeHead(200, { 'content-type': mime[extname(target)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end('Not found');
+  }
+});
+
+await new Promise((resolveListen, reject) => {
+  server.once('error', reject);
+  server.listen(0, '127.0.0.1', resolveListen);
+});
+
+let browser;
+try {
+  browser = await chromium.launch({
+    headless: true,
+    args: [
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-webgl',
+      '--ignore-gpu-blocklist',
+      '--disable-dev-shm-usage'
+    ]
+  });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const pageErrors = [];
+  const consoleErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+  const address = server.address();
+  await page.goto(`http://127.0.0.1:${address.port}/?test=1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.getElementById('loader')?.classList.contains('done'), null, { timeout: 150000 });
+  await page.waitForTimeout(1200);
+
+  const boot = await page.evaluate(() => ({
+    title: document.title,
+    testApi: !!window.__HORIZON_TEST__,
+    canvas: !!document.querySelector('#world'),
+    hudVisible: !document.querySelector('#hud').hidden,
+    damageHud: document.querySelector('#damage-status')?.textContent,
+    state: window.__HORIZON_TEST__?.snapshot(),
+    gl: (() => {
+      const c = document.querySelector('#world');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      return gl ? { version: gl.getParameter(gl.VERSION), vendor: gl.getParameter(gl.VENDOR) } : null;
+    })()
+  }));
+  assert.ok(boot.testApi, 'test diagnostics API is available');
+  assert.ok(boot.canvas, '3D canvas exists');
+  assert.ok(boot.gl, 'WebGL context initialized');
+  assert.ok(boot.hudVisible, 'driving HUD is visible after loading');
+  assert.match(boot.damageHud, /100%/, 'vehicle health HUD starts at 100%');
+  assert.equal(boot.state.roadCount, 10, 'all ten island roads were generated');
+  assert.ok(boot.state.trafficCount >= 30, 'traffic is populated across the road network');
+  assert.ok(boot.state.colliderCount >= 400, 'city and landmark collision boundaries were generated');
+  assert.ok(boot.state.renderCalls > 0, 'Three.js rendered the world');
+
+  await page.keyboard.down('w');
+  await page.waitForTimeout(1800);
+  await page.keyboard.up('w');
+  const driving = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
+  assert.ok(driving.speed > 0 || driving.x !== boot.state.x || driving.z !== boot.state.z, 'accelerator input moves the car');
+
+  await page.keyboard.press('m');
+  await page.waitForFunction(() => !document.querySelector('#map-overlay').hidden);
+  assert.equal(await page.locator('#hud').evaluate(el => el.hidden), true, 'HUD hides while map is open');
+  assert.ok(await page.locator('#ft-list .ft-item').count() >= 5, 'fast-travel destinations are populated');
+  await page.keyboard.press('m');
+  await page.waitForFunction(() => document.querySelector('#map-overlay').hidden);
+  assert.equal(await page.locator('#hud').evaluate(el => el.hidden), false, 'HUD returns after closing map');
+
+  await page.locator('#btn-garage').click();
+  assert.equal(await page.locator('#garage-modal').evaluate(el => el.hidden), false, 'garage opens');
+  await page.locator('#btn-garage-close').click();
+  assert.equal(await page.locator('#garage-modal').evaluate(el => el.hidden), true, 'garage closes');
+  await page.locator('#btn-weather').click();
+  assert.match(await page.locator('#btn-weather').textContent(), /Rain/, 'weather toggle enables rain');
+  await page.locator('#btn-tod').click();
+  assert.match(await page.locator('#btn-tod').textContent(), /Sunset/, 'time-of-day control changes environment');
+  await page.keyboard.press('t');
+  assert.equal(await page.locator('#telemetry').evaluate(el => el.hidden), false, 'telemetry hotkey works');
+
+  await page.evaluate(() => window.__HORIZON_TEST__.triggerBuildingCrash());
+  const damaged = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
+  assert.ok(damaged.damage > 0, 'building impact applies vehicle damage');
+  assert.equal(damaged.carVisible, false, 'high-speed building impact triggers wreck recovery');
+  await page.evaluate(() => window.__HORIZON_TEST__.step(2.5));
+  const recovered = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
+  assert.equal(recovered.carVisible, true, 'automatic recovery restores the car');
+  assert.equal(recovered.damage, 0, 'automatic recovery repairs the car');
+
+  await page.screenshot({ path: 'horizon-browser-smoke.png', fullPage: true });
+  assert.deepEqual(pageErrors, [], 'browser has no uncaught JavaScript errors');
+  assert.deepEqual(consoleErrors, [], 'browser has no console errors');
+  console.log('Browser smoke test passed: WebGL boot, 10 roads, 30+ traffic cars, city colliders, driving input, map, garage, weather, time of day, telemetry, vehicle damage and recovery.');
+} finally {
+  if (browser) await browser.close();
+  await new Promise(resolveClose => server.close(resolveClose));
+}
