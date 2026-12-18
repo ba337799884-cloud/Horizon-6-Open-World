@@ -2,6 +2,16 @@
 
 A browser-based 3D driving game built around the supplied Low Game. The Low Game remains the foundation: its island layout, cars, vehicle handling, wheel-ground sampling, controls, map, garage, weather, and HUD are preserved.
 
+## Publish the playable game
+
+The repository includes an automatic GitHub Pages deployment workflow. GitHub Pages must be enabled once for this repository:
+
+1. Open **Settings → Pages**.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+3. Open the **Actions** tab and run **Deploy Horizon 6 to GitHub Pages**, or push a later update to `main`.
+
+After that first setup, pushes to `main` publish the game automatically.
+
 ## Run locally
 
 The game uses JavaScript modules and an import map, so serve the folder over HTTP instead of opening `index.html` directly.
