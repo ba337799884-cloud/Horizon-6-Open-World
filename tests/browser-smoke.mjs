@@ -118,6 +118,18 @@ try {
   assert.equal(inputReceived.surface, 'ASPHALT', 'car at the road spawn is detected on asphalt');
   assert.equal(driving.controls.gas, false, 'W keyup releases the accelerator');
   assert.ok(driving.speed > 0 || driving.x !== boot.state.x || driving.z !== boot.state.z, 'accelerator input moves the car');
+  const yawBeforeSteer = driving.yaw;
+  await page.keyboard.down('d');
+  await page.waitForTimeout(450);
+  await page.keyboard.up('d');
+  const steering = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
+  assert.ok(Math.abs(steering.yaw - yawBeforeSteer) > 0.01, 'D input steers the car');
+
+  await page.keyboard.press('c');
+  assert.match(await page.locator('#btn-cam').textContent(), /Far Chase/, 'camera hotkey changes the view');
+  await page.keyboard.press('r');
+  const reset = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
+  assert.equal(reset.speed, 0, 'reset stops the car');
 
   await page.keyboard.press('m');
   await page.waitForFunction(() => !document.querySelector('#map-overlay').hidden);
