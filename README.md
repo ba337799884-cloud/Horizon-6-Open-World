@@ -32,6 +32,7 @@ Open `http://localhost:8000`.
 - **M:** Open or close the map
 - **C:** Change camera
 - **T:** Toggle telemetry
+- **G:** Open graphics quality settings
 - **R:** Reset to the nearest road and repair the vehicle
 - **Q / E:** Shift down / up when manual gearbox is enabled
 - **Esc:** Close the map or garage
@@ -55,6 +56,15 @@ Touch controls are enabled on devices with a coarse pointer.
 
 The visual direction takes inspiration from modern open-world racing games. The new terrain-detail and road-repair code is original procedural work; no proprietary Forza assets are included, and no Strada source assets are bundled.
 
+## Graphics quality
+
+Open **Graphics** in the HUD or press **G** to choose:
+- **Ultra Detail:** up to 1.75× device pixel ratio and 2048px shadow maps.
+- **Balanced:** up to 1.35× device pixel ratio and 1536px shadow maps.
+- **Performance:** up to 1.0× device pixel ratio and 1024px shadow maps.
+
+These profiles adjust rendering resolution and shadow detail together. The game keeps the original vehicle physics and world simulation across all three.
+
 ## Verification
 
 Run the source and structure checks with Node.js 22 or newer:
@@ -67,4 +77,4 @@ The GitHub Actions workflow also launches the game in Chromium with software Web
 
 ## GitHub Pages
 
-Open **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save. GitHub will provide the published URL after deployment.
+Open **Settings → Pages** and set **Source** to **GitHub Actions**. Then run **Deploy Horizon 6 to GitHub Pages** from the **Actions** tab. GitHub will provide the published URL after the deployment succeeds.
