@@ -3456,18 +3456,16 @@
       requestAnimationFrame(animate);
     }
 
-    window.onload = () => {
-      boot().catch((error) => {
-        console.error('Horizon world boot failed:', error);
-        const loader = document.getElementById('loader');
-        const loadText = document.getElementById('load-text');
-        const loadError = document.getElementById('load-error');
-        loader.classList.remove('done');
-        loadText.textContent = 'The world could not finish loading.';
-        loadError.textContent = (error && error.message ? error.message : String(error)) + ' Check the browser console for details.';
-        loadError.classList.add('visible');
-      });
-    };
+    boot().catch((error) => {
+      console.error('Horizon world boot failed:', error);
+      const loader = document.getElementById('loader');
+      const loadText = document.getElementById('load-text');
+      const loadError = document.getElementById('load-error');
+      loader.classList.remove('done');
+      loadText.textContent = 'The world could not finish loading.';
+      loadError.textContent = (error && error.message ? error.message : String(error)) + ' Check the browser console for details.';
+      loadError.classList.add('visible');
+    });
   </script>
 </body>
 </html>
