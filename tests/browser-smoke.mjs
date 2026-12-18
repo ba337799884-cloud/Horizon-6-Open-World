@@ -126,8 +126,10 @@ try {
   assert.equal(steeringInput.controls.right, true, 'D keydown reaches the steering controls');
   await page.evaluate(() => {
     const test = window.__HORIZON_TEST__;
+    test.setControl('gas', true);
     test.setControl('right', true);
     for (let i = 0; i < 12; i++) test.step(0.05);
+    test.setControl('gas', false);
     test.setControl('right', false);
   });
   const steering = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
