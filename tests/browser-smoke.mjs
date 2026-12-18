@@ -106,10 +106,13 @@ try {
   assert.ok(boot.state.colliderCount >= 250, 'city and landmark collision boundaries were generated');
   assert.ok(boot.state.renderCalls > 0, 'Three.js rendered the world');
 
+  await page.locator('#world').click({ position: { x: 720, y: 450 } });
   await page.keyboard.down('w');
   await page.waitForTimeout(1800);
   await page.keyboard.up('w');
   const driving = await page.evaluate(() => window.__HORIZON_TEST__.snapshot());
+  console.log('Driving input snapshot:', JSON.stringify(driving));
+  assert.ok(driving.controls.gas === false, 'accelerator key is released after keyup');
   assert.ok(driving.speed > 0 || driving.x !== boot.state.x || driving.z !== boot.state.z, 'accelerator input moves the car');
 
   await page.keyboard.press('m');
