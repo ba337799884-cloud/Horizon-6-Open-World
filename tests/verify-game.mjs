@@ -34,6 +34,7 @@ const required = [
   ['M-key map control', "if (k === 'm') setMapMode(!state.mapMode);"],
   ['rotated building collision', 'const lx = dx * cos(cy) - dz * sin(cy);'],
   ['traffic vehicle collision', 'Traffic vehicles have solid contact'],
+  ['traffic on all road routes', 'routeIndex < builtRoads.length'],
   ['vehicle damage system', 'function applyCrashDamage(impactSpeed)'],
   ['automatic wreck recovery', 'state.wreckedTimer = 2.4;'],
   ['visual crash effects', 'function updateCrashEffects(dt)'],
