@@ -74,6 +74,12 @@
       padding: 4px 10px; border-radius: 6px; background: rgba(255, 191, 49, 0.92);
       color: #0b0f14; font-size: 10px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase;
     }
+    .damage-pill {
+      display: inline-flex; align-items: center; width: fit-content; gap: 7px;
+      padding: 5px 9px; border-radius: 7px; background: rgba(9, 13, 19, 0.82);
+      border: 1px solid rgba(255,255,255,0.16); color: #86efac;
+      font-size: 9px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase;
+    }
 
     .top-right {
       position: absolute; right: var(--edge); top: calc(var(--bottom) + env(safe-area-inset-top, 0px));
@@ -344,6 +350,7 @@
         <span id="surface-tag">ASPHALT</span>
       </div>
       <div class="season-badge">☀ Summer Season</div>
+      <div class="damage-pill" id="damage-status">VEHICLE HEALTH • 100%</div>
     </div>
 
     <div class="top-right">
@@ -1347,7 +1354,7 @@
         const core = smooth(380, 60, rad);
         const h = 14 + rng() * (26 + core * 64);
         bList.push({ x, y, z, w, h, d, ry: floor(rng() * 4) * (PI / 2) });
-        colliders.push({ x, z, hw: w * 0.5 + 1.2, hd: d * 0.5 + 1.2 });
+        colliders.push({ x, z, hw: w * 0.5 + 1.2, hd: d * 0.5 + 1.2, yaw: b.ry });
         if (bList.length >= 340) break;
       }
       const bMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bMat, bList.length);
@@ -1427,6 +1434,59 @@
       const atc = new THREE.Mesh(new THREE.CylinderGeometry(4, 6, 32, 8), hangMat);
       atc.position.set(868, ay + 16, 340);
       scene.add(atc);
+    }
+
+    // Smaller roadside settlements extend the driveable world beyond the downtown core.
+    function buildRoadsideSettlements() {
+      const rng = makeRng(731904);
+      const dummy = new THREE.Object3D();
+      const material = createBuildingMaterial();
+      const geometry = new THREE.BoxGeometry(1, 1, 1);
+      const tints = [0xd9c9ad, 0xc8d1d8, 0xe1d8c7, 0xb7c6c5, 0xd6bda2, 0xbfc7d2];
+      const districts = [
+        { x: -1080, z: 760, radius: 205, count: 34 },
+        { x: 1010, z: -310, radius: 190, count: 30 },
+        { x: 1040, z: 1260, radius: 210, count: 34 }
+      ];
+      const buildings = [];
+      for (const area of districts) {
+        let placed = 0;
+        for (let attempt = 0; attempt < 1800 && placed < area.count; attempt++) {
+          const angle = rng() * TAU, radius = 24 + sqrt(rng()) * area.radius;
+          const x = area.x + cos(angle) * radius, z = area.z + sin(angle) * radius;
+          const y = getMeshTerrainHeight(x, z);
+          if (y < 5 || y > 150 || sampleRoadGrid(x, z).dist < 23) continue;
+          if (hypot(x, z - 1140) < 470 || hypot(x + 1520, z - 260) < 115) continue;
+          const w = 8 + rng() * 10, d = 8 + rng() * 10;
+          const yaw = floor(rng() * 4) * (PI / 2);
+          const radius2 = hypot(w * 0.5, d * 0.5);
+          let overlap = false;
+          for (const b of buildings) {
+            if (hypot(x - b.x, z - b.z) < radius2 + b.radius + 2.5) { overlap = true; break; }
+          }
+          if (overlap) continue;
+          const h = 6 + rng() * 17;
+          buildings.push({ x, y, z, w, d, h, yaw, radius: radius2 });
+          colliders.push({ x, z, hw: w * 0.5 + 1.0, hd: d * 0.5 + 1.0, yaw });
+          placed++;
+        }
+      }
+      if (!buildings.length) return;
+      const mesh = new THREE.InstancedMesh(geometry, material, buildings.length);
+      const color = new THREE.Color();
+      buildings.forEach((b, i) => {
+        dummy.position.set(b.x, b.y + b.h * 0.5, b.z);
+        dummy.rotation.set(0, b.yaw, 0);
+        dummy.scale.set(b.w, b.h, b.d);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        mesh.setColorAt(i, color.setHex(tints[(i * 7) % tints.length]));
+      });
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.name = 'RoadsideSettlements';
+      scene.add(mesh);
     }
 
     // Multi-Species 3D Trees (Alpine Pine, Broadleaf Oak, Mediterranean Cypress)
@@ -2273,13 +2333,18 @@
       const rimMat   = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.25, metalness: 0.85 });
       const headMat  = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5d6, emissiveIntensity: 1.6 });
       const tailMat  = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xff1111, emissiveIntensity: 0.4 });
+      const bumperMat = new THREE.MeshStandardMaterial({ color: 0x252b35, roughness: 0.48, metalness: 0.55 });
 
       const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.56, 4.52), paintMat); chassis.position.y = 0.62; chassis.castShadow = true;
       const hood    = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.22, 1.55), paintMat); hood.position.set(0, 0.86, -1.25);
+      const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.20, 0.24), bumperMat);
+      frontBumper.position.set(0, 0.43, -2.25);
+      const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.20, 0.24), bumperMat);
+      rearBumper.position.set(0, 0.43, 2.25);
       const cabin   = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.48, 1.88), glassMat); cabin.position.set(0, 1.08, 0.16);
       const roof    = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.07, 1.38), paintMat); roof.position.set(0, 1.33, 0.20);
       const wing    = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.06, 0.28), darkMat);  wing.position.set(0, 0.96, 2.08);
-      body.add(chassis, hood, cabin, roof, wing);
+      body.add(chassis, hood, cabin, roof, wing, frontBumper, rearBumper);
 
       let steerWheel = null;
       if (isPlayer) {
@@ -2292,6 +2357,7 @@
       for (const sx of [-0.72, 0.72]) {
         const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.08), headMat); hl.position.set(sx, 0.68, -2.28);
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.08), tailMat); tl.position.set(sx, 0.72, 2.28);
+        headLights.push(hl); tailLights.push(tl);
         body.add(hl, tl);
       }
 
@@ -2310,6 +2376,8 @@
       }
 
       const spots = [];
+      const headLights = [];
+      const tailLights = [];
       if (isPlayer) {
         for (const sx of [-0.68, 0.68]) {
           const sp = new THREE.SpotLight(0xfff1d4, 0, 75, PI * 0.24, 0.55, 1.2);
@@ -2320,11 +2388,88 @@
         }
       }
       scene.add(root);
-      return { root, body, wing, steerWheel, paintMat, headMat, tailMat, wheels, spots };
+      return { root, body, chassis, hood, frontBumper, rearBumper, wing, steerWheel, paintMat, headMat, tailMat, headLights, tailLights, wheels, spots };
     }
 
     const playerCar = buildCar(PAINTS[0], true);
     const trafficCars = [];
+    const crashEffects = [];
+
+    function repairVehicle() {
+      state.damage = 0;
+      playerCar.body.rotation.set(0, 0, 0);
+      playerCar.chassis.rotation.set(0, 0, 0);
+      playerCar.hood.position.set(0, 0.86, -1.25);
+      playerCar.hood.rotation.set(0, 0, 0);
+      playerCar.frontBumper.position.set(0, 0.43, -2.25);
+      playerCar.rearBumper.position.set(0, 0.43, 2.25);
+      playerCar.headMat.emissiveIntensity = 1.6;
+      playerCar.tailMat.emissiveIntensity = 0.4;
+    }
+
+    function spawnCrashBurst(x, y, z) {
+      const group = new THREE.Group();
+      const flameMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.88, depthWrite: false });
+      const smokeMat = new THREE.MeshBasicMaterial({ color: 0x353b45, transparent: true, opacity: 0.55, depthWrite: false });
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), flameMat);
+      const smoke = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 9), smokeMat);
+      smoke.position.y = 1.3;
+      group.add(flame, smoke);
+      group.position.set(x, y + 0.8, z);
+      scene.add(group);
+      crashEffects.push({ group, flame, smoke, flameMat, smokeMat, life: 1.15, maxLife: 1.15 });
+      for (let i = 0; i < 34; i++) {
+        const a = Math.random() * TAU, speed = 2 + Math.random() * 9;
+        spawnParticle(x, y + 0.5, z, 1.0, 0.34 + Math.random() * 0.4, 0.06);
+        const p = pData[(pCursor - 1 + P_MAX) % P_MAX];
+        p.vx = cos(a) * speed; p.vy = 2 + Math.random() * 7; p.vz = sin(a) * speed;
+        p.life = 0.5 + Math.random() * 0.7;
+      }
+    }
+
+    function updateCrashEffects(dt) {
+      for (let i = crashEffects.length - 1; i >= 0; i--) {
+        const fx = crashEffects[i];
+        fx.life -= dt;
+        const t = clamp(1 - fx.life / fx.maxLife, 0, 1);
+        fx.flame.scale.setScalar(0.5 + t * 8);
+        fx.smoke.scale.set(0.7 + t * 5, 0.7 + t * 7, 0.7 + t * 5);
+        fx.smoke.position.y = 1.3 + t * 5;
+        fx.flameMat.opacity = (1 - t) * 0.88;
+        fx.smokeMat.opacity = (1 - t) * 0.55;
+        if (fx.life <= 0) {
+          scene.remove(fx.group);
+          fx.flame.geometry.dispose(); fx.smoke.geometry.dispose();
+          fx.flameMat.dispose(); fx.smokeMat.dispose();
+          crashEffects.splice(i, 1);
+        }
+      }
+    }
+
+    function applyCrashDamage(impactSpeed) {
+      if (impactSpeed < 3.8 || state.crashCooldown > 0 || state.wreckedTimer > 0) return;
+      state.crashCooldown = 0.32;
+      state.damage = clamp(state.damage + (impactSpeed - 2.5) * 0.014, 0, 1);
+      const d = state.damage;
+      playerCar.frontBumper.position.z = -2.25 + d * 0.34;
+      playerCar.frontBumper.position.y = 0.43 - d * 0.13;
+      playerCar.rearBumper.position.z = 2.25 - d * 0.22;
+      playerCar.chassis.rotation.x = -d * 0.055;
+      playerCar.hood.position.y = 0.86 - d * 0.22;
+      playerCar.hood.rotation.x = d * 0.10;
+      playerCar.headMat.emissiveIntensity = d > 0.2 ? 0.08 : 1.6;
+      playerCar.tailMat.emissiveIntensity = d > 0.48 ? 0.08 : 0.4;
+      if (impactSpeed > 8) showToast('IMPACT • VEHICLE DAMAGE ' + round(d * 100) + '%');
+      if (impactSpeed > 24.5) {
+        state.wreckedTimer = 2.4;
+        state.vx = 0; state.vz = 0; state.speed = 0;
+        keys.gas = keys.brake = keys.left = keys.right = keys.hand = keys.boost = false;
+        playerCar.root.visible = false;
+        spawnCrashBurst(state.x, state.y, state.z);
+        showToast('VEHICLE WRECKED • AUTOMATIC RECOVERY');
+      }
+    }
+
     function initTraffic() {
       const tColors = [0x334155, 0x94a3b8, 0x1d4ed8, 0xb91c1c, 0x047857, 0xd97706];
       const hw = builtRoads[0].samples;
@@ -2445,7 +2590,8 @@
       abs: 0, tcs: 0, wingStroke: 0, surface: 'ASPHALT',
       wheels: Array.from({ length: 4 }, () => ({ comp: 0.35, load: 0.25, rotorC: 25, glow: 0, grip: 1, groundY: 11.2 })),
       carId: 0, paintId: 0, todId: 0, rain: false,
-      camMode: 0, mapMode: false, telOpen: false, started: false
+      camMode: 0, mapMode: false, telOpen: false, started: false,
+      damage: 0, crashCooldown: 0, wreckedTimer: 0
     };
     const keys = { gas: false, brake: false, left: false, right: false, hand: false, boost: false };
 
@@ -2461,7 +2607,10 @@
     function isInsideBuilding(x, z) {
       for (let i = 0; i < colliders.length; i++) {
         const c = colliders[i];
-        if (abs(x - c.x) < c.hw + 2.5 && abs(z - c.z) < c.hd + 2.5) return true;
+        const dx = x - c.x, dz = z - c.z, cy = c.yaw || 0;
+        const lx = dx * cos(cy) - dz * sin(cy);
+        const lz = dx * sin(cy) + dz * cos(cy);
+        if (abs(lx) < c.hw + 2.5 && abs(lz) < c.hd + 2.5) return true;
       }
       return false;
     }
@@ -2487,7 +2636,7 @@
       let x = clamp(tx, -HALF_W + 80, HALF_W - 80);
       let z = clamp(tz, -HALF_H + 80, HALF_H - 80);
 
-      // If destination overlaps a building AABB, automatically offset to nearest clear road
+      // If destination overlaps a rotated building footprint, automatically offset to nearest clear road
       if (isInsideBuilding(x, z)) {
         const nr = findNearestRoadPoint(x, z);
         x = nr.pt.x; z = nr.pt.z;
@@ -2510,6 +2659,9 @@
       state.groundPitch = 0; state.groundRoll = 0;
       state.ax = 0; state.ay = 0; state.slip = 0; state.slipDeg = 0;
       state.abs = 0; state.tcs = 0; state.gear = 1; state.rpm = 950;
+      repairVehicle();
+      state.wreckedTimer = 0;
+      playerCar.root.visible = true;
       state.surface = getSurfaceType(x, z, safeY);
       for (const w of state.wheels) { w.comp = 0.35; w.load = 0.25; w.rotorC = 25; w.glow = 0; w.groundY = safeY; }
 
@@ -2546,6 +2698,18 @@
         audio.init();
       }
 
+      if (state.wreckedTimer > 0) {
+        state.wreckedTimer = max(0, state.wreckedTimer - dt);
+        state.vx = 0; state.vz = 0; state.speed = 0;
+        if (state.wreckedTimer === 0) {
+          playerCar.root.visible = true;
+          resetToNearestRoad();
+          showToast('VEHICLE REPAIRED • READY TO DRIVE');
+        }
+        return;
+      }
+      state.crashCooldown = max(0, state.crashCooldown - dt);
+      let collisionImpact = 0;
       const subSteps = max(1, min(6, ceil(dt * 120)));
       const hdt = dt / subSteps;
 
@@ -2642,22 +2806,50 @@
           w.glow = smooth(390, 760, w.rotorC);
         }
 
-        // Keep chassis height locked at or above the 4-wheel contact plane (never sinking into hills)
+        // Keep the chassis close to the four-wheel contact plane on climbs and descents.
         const targetY = max(sumWh * 0.25, getDrivableHeight(state.x, state.z));
-        state.y = max(targetY, damp(state.y, targetY, 28, hdt));
+        state.y = targetY + clamp(state.y - targetY, -0.02, 0.08) * exp(-hdt * 42);
 
-        // Solid AABB Building Collisions
+        // Resolve each building in its own rotated local coordinate frame.
         for (let i = 0; i < colliders.length; i++) {
-          const c = colliders[i];
+          const c = colliders[i], cy = c.yaw || 0;
           const dx = state.x - c.x, dz = state.z - c.z;
-          const ox = c.hw + 1.8 - abs(dx), oz = c.hd + 1.8 - abs(dz);
+          const lx = dx * cos(cy) - dz * sin(cy);
+          const lz = dx * sin(cy) + dz * cos(cy);
+          const ox = c.hw + 2.0 - abs(lx), oz = c.hd + 2.0 - abs(lz);
           if (ox > 0 && oz > 0) {
-            if (ox < oz) { state.x += (dx >= 0 ? ox : -ox); state.vx *= -0.25; }
-            else { state.z += (dz >= 0 ? oz : -oz); state.vz *= -0.25; }
+            let nx, nz, penetration;
+            if (ox < oz) {
+              const sign = lx >= 0 ? 1 : -1;
+              nx = cos(cy) * sign; nz = -sin(cy) * sign; penetration = ox;
+            } else {
+              const sign = lz >= 0 ? 1 : -1;
+              nx = sin(cy) * sign; nz = cos(cy) * sign; penetration = oz;
+            }
+            state.x += nx * penetration; state.z += nz * penetration;
+            const vn = state.vx * nx + state.vz * nz;
+            collisionImpact = max(collisionImpact, abs(vn));
+            if (vn < 0) { state.vx -= vn * 1.32 * nx; state.vz -= vn * 1.32 * nz; }
+            state.vx *= 0.88; state.vz *= 0.88;
+          }
+        }
+
+        // Traffic vehicles have solid contact rather than allowing the player to pass through them.
+        for (const tc of trafficCars) {
+          const dx = state.x - tc.car.root.position.x, dz = state.z - tc.car.root.position.z;
+          const d = hypot(dx, dz);
+          if (d > 0.001 && d < 4.0) {
+            const nx = dx / d, nz = dz / d, penetration = 4.0 - d;
+            state.x += nx * penetration * 0.72; state.z += nz * penetration * 0.72;
+            const vn = state.vx * nx + state.vz * nz;
+            collisionImpact = max(collisionImpact, abs(vn));
+            if (vn < 0) { state.vx -= vn * 1.18 * nx; state.vz -= vn * 1.18 * nz; }
           }
         }
       }
 
+      if (collisionImpact > 3.8) applyCrashDamage(collisionImpact);
+      if (state.wreckedTimer > 0) return;
       if (!Number.isFinite(state.x) || !Number.isFinite(state.z)) { resetToNearestRoad(); return; }
 
       state.speed = hypot(state.vx, state.vz);
@@ -2691,7 +2883,7 @@
       playerCar.root.position.set(state.x, state.y, state.z);
       playerCar.root.rotation.set(state.groundPitch, state.yaw, state.groundRoll, 'YXZ');
       playerCar.body.rotation.set(state.pitch, 0, state.roll);
-      playerCar.tailMat.emissiveIntensity = (brk || hand) ? 3.2 : (sharedU.uNight.value > 0.3 ? 1.1 : 0.3);
+      playerCar.tailMat.emissiveIntensity = state.damage > 0.48 ? 0.08 : ((brk || hand) ? 3.2 : (sharedU.uNight.value > 0.3 ? 1.1 : 0.3));
       if (playerCar.wing) {
         playerCar.wing.position.y = 0.96 + state.wingStroke * 0.14;
         playerCar.wing.rotation.x = state.wingStroke * (brk ? 0.38 : 0.08);
@@ -3004,6 +3196,11 @@
       document.getElementById('led-tcs').classList.toggle('on', state.tcs > 0);
       document.getElementById('region-name').textContent = getRegionName(state.x, state.z);
       document.getElementById('surface-tag').textContent = state.surface;
+      const damageEl = document.getElementById('damage-status');
+      if (damageEl) {
+        damageEl.textContent = 'VEHICLE HEALTH • ' + round((1 - state.damage) * 100) + '%';
+        damageEl.style.color = state.damage > 0.65 ? '#f87171' : state.damage > 0.25 ? '#fbbf24' : '#86efac';
+      }
       drawMinimap();
 
       if (state.telOpen) {
@@ -3105,6 +3302,7 @@
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
       if (k === 'w' || k === 'arrowup') keys.gas = true;
       if (k === 's' || k === 'arrowdown') keys.brake = true;
       if (k === 'a' || k === 'arrowleft') keys.left = true;
@@ -3151,6 +3349,7 @@
       if (!state.mapMode) stepPhysics(dt);
       updateTraffic(dt);
       updateParticles(dt);
+      updateCrashEffects(dt);
       updateCamera(dt);
       if (!state.mapMode) updateHUD();
       renderer.render(scene, camera);
@@ -3172,6 +3371,7 @@
       setLoad(74, 'Constructing Grand City, Container Port, Stadium & Airstrip...');
       await yieldFrame();
       buildLandmarks();
+      buildRoadsideSettlements();
       initTraffic();
 
       setLoad(88, 'Planting Alpine Rock Fields, Meadow Shrubs & Detailed Forests...');
@@ -3202,4 +3402,4 @@
     window.onload = boot;
   </script>
 </body>
-</html></html>
+</html>
