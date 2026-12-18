@@ -22,7 +22,7 @@ Open `http://localhost:8000`.
 - **M:** Open or close the map
 - **C:** Change camera
 - **T:** Toggle telemetry
-- **R:** Reset to the nearest road
+- **R:** Reset to the nearest road and repair the vehicle
 - **Q / E:** Shift down / up when manual gearbox is enabled
 - **Esc:** Close the map or garage
 
@@ -35,7 +35,12 @@ Touch controls are enabled on devices with a coarse pointer.
 - Slope-aware rock coloring on steep terrain.
 - New instanced alpine boulders and low meadow shrubs, kept clear of road shoulders and landmark pads.
 - Rebuilt road meshes for all ten existing road splines, including bridge guardrails.
-- Existing Low Game tree species, grass system, cars, and driving physics remain the baseline.
+- Three procedural roadside settlements add smaller built-up areas outside downtown, with the downtown building count increased for a denser skyline.
+- Thirty traffic cars use all ten island road splines; open routes reverse direction at their endpoints instead of popping back to the start.
+- Rotated building footprints and traffic vehicles now resolve physical collisions instead of using only simple axis-aligned building checks.
+- Vehicle damage accumulates after impacts, damaged lights and body parts show visible changes, and very high-speed building impacts trigger an arcade-style fireball followed by automatic roadside recovery.
+- The chassis follows the four-wheel terrain contact plane more tightly on descents to reduce the old hovering effect.
+- Existing Low Game tree species, grass system, cars, and core driving controls remain the baseline.
 
 The visual direction takes inspiration from modern open-world racing games. The new terrain-detail and road-repair code is original procedural work; no proprietary Forza assets are included, and no Strada source assets are bundled.
 

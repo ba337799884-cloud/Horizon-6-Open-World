@@ -31,9 +31,19 @@ const required = [
   ['alpine boulder detail', 'AlpineBoulderField'],
   ['meadow shrub detail', 'MeadowShrubPatches'],
   ['grass system', 'function buildGrassSystem()'],
-  ['M-key map control', "if (k === 'm') setMapMode(!state.mapMode);"]
+  ['M-key map control', "if (k === 'm') setMapMode(!state.mapMode);"],
+  ['rotated building collision', 'const lx = dx * cos(cy) - dz * sin(cy);'],
+  ['traffic vehicle collision', 'Traffic vehicles have solid contact'],
+  ['traffic on all road routes', 'routeIndex < builtRoads.length'],
+  ['vehicle damage system', 'function applyCrashDamage(impactSpeed, hitBuilding = false)'],
+  ['automatic wreck recovery', 'state.wreckedTimer = 2.4;'],
+  ['visual crash effects', 'function updateCrashEffects(dt)'],
+  ['additional roadside settlements', 'function buildRoadsideSettlements()']
 ];
 for (const [label, marker] of required) assert.ok(source.includes(marker), `Missing ${label}`);
 assert.equal((source.match(/vertexShader:/g) || []).length, (source.match(/fragmentShader:/g) || []).length,
   'every ShaderMaterial declaration should have both shader stages');
-console.log(`Horizon verification passed: JavaScript parses and ${required.length} gameplay/world checks are present.`);
+assert.ok(html.includes('id="damage-status"'), 'vehicle health HUD exists');
+assert.equal((html.match(/<html\b/g) || []).length, 1, 'document has one html root');
+assert.equal((html.match(/<\/html>/g) || []).length, 1, 'document has one closing html tag');
+console.log(`Horizon verification passed: JavaScript parses, document structure is valid, and ${required.length} gameplay/world checks are present.`);
