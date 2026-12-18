@@ -37,12 +37,12 @@ const required = [
   ['vehicle damage system', 'function applyCrashDamage(impactSpeed)'],
   ['automatic wreck recovery', 'state.wreckedTimer = 2.4;'],
   ['visual crash effects', 'function updateCrashEffects(dt)'],
-  ['vehicle health HUD', 'id="damage-status"'],
   ['additional roadside settlements', 'function buildRoadsideSettlements()']
 ];
 for (const [label, marker] of required) assert.ok(source.includes(marker), `Missing ${label}`);
 assert.equal((source.match(/vertexShader:/g) || []).length, (source.match(/fragmentShader:/g) || []).length,
   'every ShaderMaterial declaration should have both shader stages');
+assert.ok(html.includes('id="damage-status"'), 'vehicle health HUD exists');
 assert.equal((html.match(/<html\b/g) || []).length, 1, 'document has one html root');
 assert.equal((html.match(/<\/html>/g) || []).length, 1, 'document has one closing html tag');
 console.log(`Horizon verification passed: JavaScript parses, document structure is valid, and ${required.length} gameplay/world checks are present.`);
