@@ -118,6 +118,28 @@
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+    /* Reference-inspired graphics profiles: choose clarity or frame-rate headroom. */
+    .graphics-panel {
+      position: fixed; z-index: 28; top: calc(var(--bottom) + 54px); right: var(--edge);
+      width: min(270px, calc(100vw - 28px)); padding: 14px;
+      border-radius: 14px; background: rgba(8, 13, 21, 0.94);
+      border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(14px);
+      box-shadow: 0 16px 44px rgba(0,0,0,0.45);
+    }
+    .graphics-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+    .graphics-head strong { color: var(--gold); font-size: 11px; letter-spacing:.12em; text-transform:uppercase; }
+    .graphics-head button { font-size:18px; color:#cbd5e1; padding:2px 7px; }
+    .graphics-copy { margin:0 0 11px; color:#94a3b8; font-size:10px; line-height:1.5; }
+    .graphics-options { display:grid; grid-template-columns:1fr; gap:7px; }
+    .graphics-option {
+      display:flex; justify-content:space-between; align-items:center; gap:8px;
+      padding:9px 10px; border:1px solid rgba(255,255,255,.12); border-radius:8px;
+      background:rgba(255,255,255,.045); text-align:left; font-size:11px; font-weight:800;
+    }
+    .graphics-option small { color:#94a3b8; font-size:9px; font-weight:600; }
+    .graphics-option.active { border-color:var(--gold); background:rgba(255,191,49,.13); }
+    .graphics-foot { margin-top:10px; color:#94a3b8; font-size:9px; line-height:1.45; }
+
     /* Live Telemetry Panel (Toggle T) */
     #telemetry {
       position: absolute; left: var(--edge); top: calc(var(--bottom) + 84px);
@@ -362,12 +384,33 @@
         <button class="hud-btn" id="btn-garage">🚗 Cars</button>
         <button class="hud-btn" id="btn-tod">☀ Day</button>
         <button class="hud-btn" id="btn-weather">Clear</button>
+        <button class="hud-btn" id="btn-graphics" title="Graphics quality (G)">Graphics <kbd>G</kbd></button>
         <button class="hud-btn" id="btn-cam">Cam: Chase <kbd>C</kbd></button>
         <button class="hud-btn" id="btn-tel">Telemetry <kbd>T</kbd></button>
         <button class="hud-btn" id="btn-audio">🔊 Audio</button>
         <button class="hud-btn" id="btn-reset">Reset <kbd>R</kbd></button>
       </div>
     </div>
+
+    <section class="graphics-panel" id="graphics-panel" aria-label="Graphics quality settings" hidden>
+      <div class="graphics-head">
+        <strong>World Graphics</strong>
+        <button id="btn-graphics-close" aria-label="Close graphics settings">×</button>
+      </div>
+      <p class="graphics-copy">Choose the visual quality and rendering resolution. Higher settings need more GPU power.</p>
+      <div class="graphics-options">
+        <button class="graphics-option" data-quality="ultra">
+          <span>Ultra Detail</span><small>Up to 1.75× · 2048 shadows</small>
+        </button>
+        <button class="graphics-option" data-quality="balanced">
+          <span>Balanced</span><small>Up to 1.35× · 1536 shadows</small>
+        </button>
+        <button class="graphics-option" data-quality="performance">
+          <span>Performance</span><small>Up to 1.0× · 1024 shadows</small>
+        </button>
+      </div>
+      <div class="graphics-foot" id="graphics-status">Ultra Detail is active.</div>
+    </section>
 
     <!-- Live Physics Telemetry Panel -->
     <div id="telemetry" hidden>
@@ -815,6 +858,7 @@
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
+    let graphicsQuality = 'ultra';
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.4, 9500);
@@ -843,6 +887,36 @@
     sunLight.shadow.camera.top = sc;   sunLight.shadow.camera.bottom = -sc;
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight, sunLight.target);
+
+    // Graphics profiles follow the reference project's useful separation of
+    // output resolution, shadow detail and performance choices. All assets and
+    // rendering code here remain original to Horizon 6.
+    function applyGraphicsPreset(name) {
+      const profiles = {
+        ultra: { pixelRatio: 1.75, shadowSize: 2048, exposure: 1.04, label: 'Ultra Detail' },
+        balanced: { pixelRatio: 1.35, shadowSize: 1536, exposure: 1.03, label: 'Balanced' },
+        performance: { pixelRatio: 1.0, shadowSize: 1024, exposure: 1.0, label: 'Performance' }
+      };
+      const profile = profiles[name] || profiles.ultra;
+      graphicsQuality = profiles[name] ? name : 'ultra';
+      renderer.setPixelRatio(min(window.devicePixelRatio || 1, profile.pixelRatio));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (sunLight.shadow.map) {
+        sunLight.shadow.map.dispose();
+        sunLight.shadow.map = null;
+      }
+      sunLight.shadow.mapSize.set(profile.shadowSize, profile.shadowSize);
+      sunLight.shadow.needsUpdate = true;
+      renderer.toneMappingExposure = profile.exposure;
+      document.querySelectorAll('.graphics-option').forEach(button => {
+        button.classList.toggle('active', button.dataset.quality === graphicsQuality);
+        button.setAttribute('aria-pressed', String(button.dataset.quality === graphicsQuality));
+      });
+      const status = document.getElementById('graphics-status');
+      if (status) status.textContent = profile.label + ' is active. Output scale: ' +
+        renderer.getPixelRatio().toFixed(2) + '×. Shadow map: ' + profile.shadowSize + 'px.';
+    }
+    applyGraphicsPreset('ultra');
 
     // Sky Dome
     const skyMesh = new THREE.Mesh(
@@ -3358,6 +3432,16 @@
       document.getElementById('telemetry').hidden = !state.telOpen;
       document.getElementById('btn-tel').classList.toggle('active', state.telOpen);
     });
+    document.getElementById('btn-graphics').addEventListener('click', () => {
+      const panel = document.getElementById('graphics-panel');
+      panel.hidden = !panel.hidden;
+    });
+    document.getElementById('btn-graphics-close').addEventListener('click', () => {
+      document.getElementById('graphics-panel').hidden = true;
+    });
+    document.querySelectorAll('.graphics-option').forEach(button => {
+      button.addEventListener('click', () => applyGraphicsPreset(button.dataset.quality));
+    });
     document.getElementById('btn-audio').addEventListener('click', (e) => {
       audio.muted = !audio.muted;
       if (!audio.muted) audio.init();
@@ -3395,9 +3479,11 @@
       if (k === 'm') setMapMode(!state.mapMode);
       if (k === 'c') document.getElementById('btn-cam').click();
       if (k === 't') document.getElementById('btn-tel').click();
+      if (k === 'g') document.getElementById('btn-graphics').click();
       if (k === 'r') resetToNearestRoad();
       if (k === 'escape') {
-        if (state.mapMode) setMapMode(false);
+        if (!document.getElementById('graphics-panel').hidden) document.getElementById('graphics-panel').hidden = true;
+        else if (state.mapMode) setMapMode(false);
         else document.getElementById('garage-modal').hidden = true;
       }
       if (state.manual && k === 'e') state.gear = clamp(state.gear + 1, 1, 7);
@@ -3453,7 +3539,9 @@
           controls: { ...keys }, started: state.started,
           pageHasFocus: document.hasFocus(), activeElement: document.activeElement?.id || document.activeElement?.tagName,
           nearestTrafficDistance: trafficCars.length ? Math.min(...trafficCars.map(tc => hypot(tc.car.root.position.x - state.x, tc.car.root.position.z - state.z))) : Infinity,
-          renderCalls: renderer.info.render.calls
+          renderCalls: renderer.info.render.calls,
+          graphicsQuality, pixelRatio: renderer.getPixelRatio(),
+          shadowMapSize: sunLight.shadow.mapSize.width
         }),
         setControl: (name, pressed) => { if (name in keys) keys[name] = !!pressed; },
         teleport: (x, z, yaw = 0) => teleportTo(x, z, yaw, 'TEST LOCATION'),
