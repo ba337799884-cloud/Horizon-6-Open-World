@@ -3440,7 +3440,7 @@
     if (new URLSearchParams(location.search).has('test')) {
       window.__HORIZON_TEST__ = {
         snapshot: () => ({
-          x: state.x, y: state.y, z: state.z, speed: state.speed,
+          x: state.x, y: state.y, z: state.z, yaw: state.yaw, speed: state.speed,
           damage: state.damage, wreckedTimer: state.wreckedTimer,
           mapMode: state.mapMode, carVisible: playerCar.root.visible,
           trafficCount: trafficCars.length, roadCount: builtRoads.length,
