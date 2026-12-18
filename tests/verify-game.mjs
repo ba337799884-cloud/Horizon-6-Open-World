@@ -38,7 +38,12 @@ const required = [
   ['vehicle damage system', 'function applyCrashDamage(impactSpeed, hitBuilding = false)'],
   ['automatic wreck recovery', 'state.wreckedTimer = 2.4;'],
   ['visual crash effects', 'function updateCrashEffects(dt)'],
-  ['additional roadside settlements', 'function buildRoadsideSettlements()']
+  ['additional roadside settlements', 'function buildRoadsideSettlements()'],
+  ['graphics quality profiles', 'function applyGraphicsPreset(name)'],
+  ['ultra graphics option', 'data-quality="ultra"'],
+  ['balanced graphics option', 'data-quality="balanced"'],
+  ['performance graphics option', 'data-quality="performance"'],
+  ['graphics keyboard shortcut', "if (k === 'g') document.getElementById('btn-graphics').click();"]
 ];
 for (const [label, marker] of required) assert.ok(source.includes(marker), `Missing ${label}`);
 assert.equal((source.match(/vertexShader:/g) || []).length, (source.match(/fragmentShader:/g) || []).length,
