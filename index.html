@@ -45,7 +45,9 @@
     }
     .load-bar-wrap { width: min(360px, 80vw); height: 4px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
     #load-fill { width: 8%; height: 100%; background: linear-gradient(90deg, var(--gold), var(--pink)); transition: width 0.2s ease; }
-    #load-text { font-size: 12px; color: #94a3b8; letter-spacing: 0.06em; }
+    #load-text { font-size: 12px; color: #94a3b8; letter-spacing: 0.06em; text-align: center; max-width: min(520px, 86vw); line-height: 1.5; }
+    #load-error { display: none; max-width: min(520px, 86vw); padding: 12px 16px; border: 1px solid rgba(248,113,113,.5); border-radius: 10px; background: rgba(127,29,29,.22); color: #fecaca; font-size: 12px; line-height: 1.5; text-align: center; }
+    #load-error.visible { display: block; }
 
     /* Main Driving HUD */
     #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
@@ -337,6 +339,7 @@
     <div class="logo-sub">Summer Season • 3D Island</div>
     <div class="load-bar-wrap"><div id="load-fill"></div></div>
     <div id="load-text">Generating 4.4 km × 5.6 km Island Terrain...</div>
+    <div id="load-error" role="alert" aria-live="assertive"></div>
   </div>
 
   <!-- Toast Banner -->
@@ -791,7 +794,16 @@
     // 3. THREE.JS SCENE, LIGHTING, SKY & WATER
     // =========================================================================
     const canvas = document.getElementById('world');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch (error) {
+      const loadText = document.getElementById('load-text');
+      loadText.textContent = 'Graphics could not start. Enable WebGL or update your browser.';
+      loadText.style.color = '#fca5a5';
+      console.error('Horizon graphics initialization failed:', error);
+      throw error;
+    }
     renderer.setPixelRatio(min(window.devicePixelRatio || 1, 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
@@ -1353,8 +1365,9 @@
         if (y < 5) continue;
         const core = smooth(380, 60, rad);
         const h = 14 + rng() * (26 + core * 64);
-        bList.push({ x, y, z, w, h, d, ry: floor(rng() * 4) * (PI / 2) });
-        colliders.push({ x, z, hw: w * 0.5 + 1.2, hd: d * 0.5 + 1.2, yaw: b.ry });
+        const ry = floor(rng() * 4) * (PI / 2);
+        bList.push({ x, y, z, w, h, d, ry });
+        colliders.push({ x, z, hw: w * 0.5 + 1.2, hd: d * 0.5 + 1.2, yaw: ry });
         if (bList.length >= 420) break;
       }
       const bMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bMat, bList.length);
@@ -3379,6 +3392,24 @@
       renderer.render(scene, camera);
     }
 
+    if (new URLSearchParams(location.search).has('test')) {
+      window.__HORIZON_TEST__ = {
+        snapshot: () => ({
+          x: state.x, y: state.y, z: state.z, speed: state.speed,
+          damage: state.damage, wreckedTimer: state.wreckedTimer,
+          mapMode: state.mapMode, carVisible: playerCar.root.visible,
+          trafficCount: trafficCars.length, roadCount: builtRoads.length,
+          colliderCount: colliders.length, surface: state.surface,
+          renderCalls: renderer.info.render.calls
+        }),
+        setControl: (name, pressed) => { if (name in keys) keys[name] = !!pressed; },
+        teleport: (x, z, yaw = 0) => teleportTo(x, z, yaw, 'TEST LOCATION'),
+        triggerBuildingCrash: () => applyCrashDamage(30, true),
+        step: (dt) => stepPhysics(dt),
+        toggleMap: () => setMapMode(!state.mapMode)
+      };
+    }
+
     async function boot() {
       setLoad(18, 'Building 10 Interconnected Island Road Splines...');
       await yieldFrame();
@@ -3423,7 +3454,18 @@
       requestAnimationFrame(animate);
     }
 
-    window.onload = boot;
+    window.onload = () => {
+      boot().catch((error) => {
+        console.error('Horizon world boot failed:', error);
+        const loader = document.getElementById('loader');
+        const loadText = document.getElementById('load-text');
+        const loadError = document.getElementById('load-error');
+        loader.classList.remove('done');
+        loadText.textContent = 'The world could not finish loading.';
+        loadError.textContent = (error && error.message ? error.message : String(error)) + ' Check the browser console for details.';
+        loadError.classList.add('visible');
+      });
+    };
   </script>
 </body>
 </html>
