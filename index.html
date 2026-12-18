@@ -716,8 +716,9 @@
     }
 
     function sampleRoadGrid(x, z) {
-      const gx = clamp(round(((x + HALF_W) / WORLD_W) * (GRID_N - 1)), 0, GRID_N - 1);
-      const gz = clamp(round(((z + HALF_H) / WORLD_H) * (GRID_N - 1)), 0, GRID_N - 1);
+      // Match the GRID_N divisor used when the road lookup grid is rasterized.
+      const gx = clamp(round(((x + HALF_W) / WORLD_W) * GRID_N), 0, GRID_N - 1);
+      const gz = clamp(round(((z + HALF_H) / WORLD_H) * GRID_N), 0, GRID_N - 1);
       const idx = gz * GRID_N + gx;
       return { dist: roadGridDist[idx], elev: roadGridElev[idx], type: roadGridType[idx], yaw: roadGridYaw[idx] };
     }
