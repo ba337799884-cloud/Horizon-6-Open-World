@@ -1355,7 +1355,7 @@
         const h = 14 + rng() * (26 + core * 64);
         bList.push({ x, y, z, w, h, d, ry: floor(rng() * 4) * (PI / 2) });
         colliders.push({ x, z, hw: w * 0.5 + 1.2, hd: d * 0.5 + 1.2, yaw: b.ry });
-        if (bList.length >= 340) break;
+        if (bList.length >= 420) break;
       }
       const bMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bMat, bList.length);
       const cObj = new THREE.Color();
@@ -2472,20 +2472,39 @@
 
     function initTraffic() {
       const tColors = [0x334155, 0x94a3b8, 0x1d4ed8, 0xb91c1c, 0x047857, 0xd97706];
-      const hw = builtRoads[0].samples;
-      for (let i = 0; i < 16; i++) {
-        const car = buildCar(tColors[i % tColors.length], false);
-        trafficCars.push({ car, idx: floor((i / 16) * hw.length), speed: 18 + (i % 4) * 4, lane: i % 2 ? 3.2 : -3.2 });
+      for (let routeIndex = 0; routeIndex < builtRoads.length; routeIndex++) {
+        const route = builtRoads[routeIndex];
+        const count = routeIndex === 0 ? 12 : 2;
+        for (let i = 0; i < count; i++) {
+          const car = buildCar(tColors[(routeIndex * 3 + i) % tColors.length], false);
+          const dir = route.def.closed || i % 2 === 0 ? 1 : -1;
+          trafficCars.push({
+            car, routeIndex, dir,
+            idx: ((i + 0.5) / count) * (route.samples.length - 1),
+            speed: 15 + ((i + routeIndex) % 5) * 4,
+            lane: i % 2 ? 3.2 : -3.2
+          });
+        }
       }
     }
     function updateTraffic(dt) {
-      const hw = builtRoads[0].samples;
       for (const tc of trafficCars) {
-        tc.idx = (tc.idx + (tc.speed * dt) / 14) % hw.length;
-        const i0 = floor(tc.idx), i1 = (i0 + 1) % hw.length, f = tc.idx - i0;
-        const a = hw[i0], b = hw[i1];
+        const route = builtRoads[tc.routeIndex];
+        const samples = route.samples, last = samples.length - 1;
+        tc.idx += tc.dir * (tc.speed * dt) / 14;
+        if (route.def.closed) {
+          tc.idx = ((tc.idx % samples.length) + samples.length) % samples.length;
+        } else if (tc.idx >= last) {
+          tc.idx = last; tc.dir = -1;
+        } else if (tc.idx <= 0) {
+          tc.idx = 0; tc.dir = 1;
+        }
+        const i0 = floor(clamp(tc.idx, 0, last));
+        const i1 = route.def.closed ? (i0 + 1) % samples.length : min(i0 + 1, last);
+        const f = tc.idx - i0;
+        const a = samples[i0], b = samples[i1];
         const x = mix(a.x, b.x, f), y = mix(a.y, b.y, f), z = mix(a.z, b.z, f);
-        const tx = mix(a.tx, b.tx, f), tz = mix(a.tz, b.tz, f);
+        const tx = mix(a.tx, b.tx, f) * tc.dir, tz = mix(a.tz, b.tz, f) * tc.dir;
         const nl = hypot(tx, tz) || 1;
         tc.car.root.position.set(x - (tz / nl) * tc.lane, y + 0.16, z + (tx / nl) * tc.lane);
         tc.car.root.rotation.y = atan2(-tx, -tz);
