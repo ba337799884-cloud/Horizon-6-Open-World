@@ -3,6 +3,11 @@
   "private": true,
   "version": "0.2.0",
   "description": "Browser-based open-world driving game",
-  "scripts": { "test": "node tests/verify-game.mjs" },
-  "engines": { "node": ">=22" }
+  "scripts": {
+    "test": "node tests/verify-game.mjs",
+    "test:browser": "node tests/browser-smoke.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
 }
